@@ -200,7 +200,8 @@
   }
 
   function isTouristRoute(routeInfo) {
-    return /^HK\d/i.test(routeInfo.route) || /九巴遊香港|開篷/.test(routeInfo.dest_tc || "");
+    const r = routeInfo.route || "";
+    return /^(HK\d|PN\d|SP\d|R\d{2})/i.test(r) || /九巴遊香港|開篷|特別線/.test(routeInfo.dest_tc || "");
   }
 
   function isLwbRoute(routeCode) {
@@ -1277,9 +1278,99 @@
       }
     }
 
+    // 6D. CITYBUS (CTB) ↔ MTR combos (for cross-harbour / HK Island / airport feeders)
+    if (window.HKCTBGMB && destMtrStas.length) {
+      const ctbFeeders = window.HKCTBGMB.matchCtbForTrip(origin.name, destMtrStas[0].name_tc);
+      for (const c of ctbFeeders.slice(0, 2)) {
+        const mtrBest = window.HKMTR.computeMtrRoutes(
+          { lat: destMtrStas[0].lat, lng: destMtrStas[0].lng },
+          dest
+        )[0];
+        if (!mtrBest) continue;
+        const ctbLeg = {
+          routeInfo: { route: c.route, direction: c.direction, dest_tc: c.displayDest, isCtb: true },
+          boardStop: { id: `CTB_O_${c.route}`, name_tc: c.displayOrig, name_en: c.orig_en, lat: origin.lat, lng: origin.lng },
+          alightStop: { id: `CTB_D_${c.route}`, name_tc: c.displayDest, name_en: c.dest_en, lat: destMtrStas[0].lat, lng: destMtrStas[0].lng },
+          stops: [
+            { id: `CTB_O_${c.route}`, name_tc: c.displayOrig, lat: origin.lat, lng: origin.lng },
+            { id: `CTB_D_${c.route}`, name_tc: c.displayDest, lat: destMtrStas[0].lat, lng: destMtrStas[0].lng }
+          ],
+          numStops: 8,
+          busEstMin: 18
+        };
+        const mtrRideMin = mtrBest.legs.reduce((sum, l) => sum + l.busEstMin, 0);
+        const totalWalkDist = Math.round(160 + 120 + mtrBest.walkFromDist);
+        const totalEstMin = 2 + 18 + 4 + mtrRideMin + walkMinutes(mtrBest.walkFromDist);
+        const sig = `CM|${c.route}|${destMtrStas[0].code}`;
+        pushUnique({
+          id: `MIX|${sig}`,
+          mode: "mixed",
+          comboLabel: "城巴 + 港鐵",
+          type: "transfer",
+          wheelchairOk: true,
+          wheelchairNote: "低地台城巴 + 港鐵無障礙升降機（請預留轉乘時間）",
+          legs: [ctbLeg, ...mtrBest.legs],
+          walkToDist: 160,
+          walkFromDist: mtrBest.walkFromDist,
+          transferWalkDist: 120,
+          totalWalkDist,
+          totalStops: 8 + mtrBest.totalStops,
+          totalEstMin,
+          smartScore: totalEstMin * 10 + (totalWalkDist / 72) * 3.5 + 25
+        }, sig);
+      }
+    }
+
+    // 6E. MTR → GMB (ride MTR fast to an interchange near destination, then short minibus feeder)
+    if (origMtrStas.length) {
+      for (const g of POPULAR_GMB) {
+        const dDestToG1 = haversineMeters(dest.lat, dest.lng, g.destLat, g.destLng);
+        const dDestToG2 = haversineMeters(dest.lat, dest.lng, g.origLat, g.origLng);
+        const tryMtrToGmb = (boardLat, boardLng, boardName, alightLat, alightLng, alightName, walkFrom) => {
+          const nearMtr = window.HKMTR.findNearestStations(boardLat, boardLng, 400, 1);
+          if (!nearMtr.length || nearMtr[0].code === origMtrStas[0].code) return;
+          const mtrBest = window.HKMTR.computeMtrRoutes(origin, { lat: nearMtr[0].lat, lng: nearMtr[0].lng })[0];
+          if (!mtrBest) return;
+          const gmbLeg = {
+            routeInfo: { route: g.route, region: g.region, dest_tc: alightName, isGmb: true },
+            boardStop: { id: `GMB_${g.route}_B`, name_tc: `${boardName}小巴站`, name_en: boardName, lat: boardLat, lng: boardLng },
+            alightStop: { id: `GMB_${g.route}_A`, name_tc: `${alightName}小巴站`, name_en: alightName, lat: alightLat, lng: alightLng },
+            stops: [
+              { id: `GMB_${g.route}_B`, name_tc: boardName, lat: boardLat, lng: boardLng },
+              { id: `GMB_${g.route}_A`, name_tc: alightName, lat: alightLat, lng: alightLng }
+            ],
+            numStops: Math.max(4, Math.round(g.estMin / 2.2)),
+            busEstMin: g.estMin
+          };
+          const mtrRideMin = mtrBest.legs.reduce((sum, l) => sum + l.busEstMin, 0);
+          const totalEstMin = walkMinutes(mtrBest.walkToDist) + mtrRideMin + 4 + g.estMin + walkMinutes(walkFrom);
+          const totalWalkDist = Math.round(mtrBest.walkToDist + nearMtr[0].dist + walkFrom);
+          const sig = `MG|${nearMtr[0].code}|${g.route}`;
+          pushUnique({
+            id: `MIX|${sig}`,
+            mode: "mixed",
+            comboLabel: "港鐵 + 小巴",
+            type: "transfer",
+            wheelchairOk: false,
+            wheelchairNote: "小巴段一般並非低地台，輪椅用戶建議只選港鐵或巴士",
+            legs: [...mtrBest.legs, gmbLeg],
+            walkToDist: mtrBest.walkToDist,
+            walkFromDist: Math.round(walkFrom),
+            transferWalkDist: Math.round(nearMtr[0].dist),
+            totalWalkDist,
+            totalStops: mtrBest.totalStops + gmbLeg.numStops,
+            totalEstMin,
+            smartScore: totalEstMin * 10 + (totalWalkDist / 72) * 3.5 + 35
+          }, sig);
+        };
+        if (dDestToG1 <= 750) tryMtrToGmb(g.origLat, g.origLng, g.orig, g.destLat, g.destLng, g.dest, dDestToG1);
+        if (dDestToG2 <= 750) tryMtrToGmb(g.destLat, g.destLng, g.dest, g.origLat, g.origLng, g.orig, dDestToG2);
+      }
+    }
+
     return out
       .sort((a, b) => a.totalEstMin - b.totalEstMin || a.totalWalkDist - b.totalWalkDist)
-      .slice(0, 6);
+      .slice(0, 8);
   }
 
   // Curated popular HK Green Minibus (GMB) routes with live ETA link via data.etagmb.gov.hk
@@ -1511,9 +1602,10 @@
   }
 
   function computeDynamicScore(r) {
-    let score = r.smartScore;
+    // Convenience principle: Fastest arrival time + reasonable walking distance
+    let score = r.totalEstMin * 10 + (r.totalWalkDist / 72) * 3.5 + (r.isTourist ? 450 : 0);
     if (state.prefs.minWalk) {
-      score = r.totalWalkDist * 0.9 + r.totalEstMin * 4;
+      score = r.totalWalkDist * 0.9 + r.totalEstMin * 4 + (r.isTourist ? 450 : 0);
     }
     if (state.prefs.wheelchair) {
       if (!r.wheelchairOk) score += 9999;
@@ -1699,6 +1791,7 @@
         el.filterBar.classList.remove("hidden");
         drawJourneyOnMap(sorted[0]);
         hydrateEtasForTopResults(sorted.slice(0, 8));
+        showSmartOriginHubAdvice();
         scrollResultsIntoViewOnMobile();
         // Enrich walking segments with real elevation/slope data asynchronously
         if (window.HKTerrain) {
@@ -1719,6 +1812,60 @@
         scrollResultsIntoViewOnMobile();
       }
     }, 30);
+  }
+
+  // Smart Origin Hub Comparison: even when user picks a bus interchange like 美孚轉車站,
+  // automatically compare walking distance & fastest arrival time across MTR, KMB, CTB, GMB & Mixed!
+  function showSmartOriginHubAdvice() {
+    if (!state.origin || !state.dest || !state.results.length) return;
+    const isBusHubName = /轉車站|巴士總站|總站|交匯處|bus terminus|interchange/i.test(state.origin.name || "");
+
+    const fastestOf = (mode) =>
+      state.results
+        .filter(x => x.mode === mode && (!state.prefs.wheelchair || x.wheelchairOk) && !x.isTourist)
+        .sort((a, b) => a.totalEstMin - b.totalEstMin || a.totalWalkDist - b.totalWalkDist)[0];
+
+    const fMtr = fastestOf("mtr");
+    const fBus = fastestOf("bus");
+    const fCtb = fastestOf("ctb");
+    const fGmb = fastestOf("minibus");
+    const fMix = fastestOf("mixed");
+
+    const compareItems = [
+      fMtr ? { label: "🚇 只搭港鐵", min: fMtr.totalEstMin, walk: fMtr.totalWalkDist, route: fMtr.legs.map(l => l.routeInfo.route).join("→"), mode: "mtr" } : null,
+      fBus ? { label: "🚌 只搭九巴", min: fBus.totalEstMin, walk: fBus.totalWalkDist, route: fBus.legs.map(l => l.routeInfo.route).join("→"), mode: "bus" } : null,
+      fMix ? { label: "🔀 混合轉乘", min: fMix.totalEstMin, walk: fMix.totalWalkDist, route: fMix.legs.map(l => l.routeInfo.route).join("→"), mode: "mixed" } : null,
+      fCtb ? { label: "🟡 城巴", min: fCtb.totalEstMin, walk: fCtb.totalWalkDist, route: fCtb.legs.map(l => l.routeInfo.route).join("→"), mode: "ctb" } : null,
+      fGmb ? { label: "🚐 專線小巴", min: fGmb.totalEstMin, walk: fGmb.totalWalkDist, route: fGmb.legs.map(l => l.routeInfo.route).join("→"), mode: "minibus" } : null
+    ].filter(Boolean);
+
+    if (!compareItems.length) return;
+    const minTime = Math.min(...compareItems.map(x => x.min));
+    const winner = compareItems.find(x => x.min === minTime) || compareItems[0];
+
+    let msg = `按<strong>最快到達 + 步行距離</strong>分析：從「${escapeHtml(state.origin.name)}」出發，最快為 <strong>${winner.label}（${escapeHtml(winner.route)}）</strong>，全程約 <strong>${winner.min} 分鐘</strong>（總步行 ${formatDist(winner.walk)}）。`;
+
+    if (isBusHubName && fMtr && fMtr.totalEstMin <= (fBus?.totalEstMin ?? Infinity)) {
+      msg = `💡 雖然你選咗巴士站「<strong>${escapeHtml(state.origin.name)}</strong>」，但步行 <strong>${formatDist(fMtr.walkToDist || fMtr.totalWalkDist)}</strong> 去附近 <strong>${escapeHtml(fMtr.legs[0].boardStop.name_tc)}</strong> 搭港鐵會更快到達（約 <strong>${fMtr.totalEstMin} 分鐘</strong>）！`;
+    }
+
+    const gridHtml = `<div class="mode-compare-grid">${compareItems
+      .map(
+        c =>
+          `<div class="mode-compare-chip ${c.min === minTime ? "winner" : ""}"><span>${c.label}</span><span>約 ${c.min} 分</span></div>`
+      )
+      .join("")}</div>`;
+
+    el.advisorBubble.classList.remove("hidden");
+    el.advisorBubble.innerHTML = `
+      <div class="advisor-header">
+        <span class="advisor-title">🚪 起點智能建議 · 跨模式最快比較</span>
+        <button class="advisor-close" id="closeAdvisorBtn">×</button>
+      </div>
+      <div>${msg}</div>
+      ${gridHtml}
+    `;
+    document.getElementById("closeAdvisorBtn")?.addEventListener("click", () => el.advisorBubble.classList.add("hidden"));
   }
 
   async function hydrateEtasForTopResults(results) {
