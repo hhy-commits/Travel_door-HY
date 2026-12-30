@@ -2385,6 +2385,76 @@ button {
   flex-shrink: 0;
 }
 
+/* MTR Live Train Schedule Table */
+.mtr-sched-box {
+  margin-top: 8px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mtr-sched-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0369a1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mtr-dir-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mtr-dir-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.mtr-train-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #fff;
+  border: 1px solid #e0f2fe;
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+.mtr-train-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mtr-plat-pill {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #0284c7;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.mtr-train-clock {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+
 
 
 

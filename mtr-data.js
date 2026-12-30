@@ -6,16 +6,16 @@
   const MTR_API = "https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php";
 
   const LINES = {
-    ISL: { code: "ISL", name_tc: "港島綫", name_en: "Island Line", color: "#007DC5" },
-    TWL: { code: "TWL", name_tc: "荃灣綫", name_en: "Tsuen Wan Line", color: "#ED1D24" },
-    KTL: { code: "KTL", name_tc: "觀塘綫", name_en: "Kwun Tong Line", color: "#00AB4E" },
-    TKL: { code: "TKL", name_tc: "將軍澳綫", name_en: "Tseung Kwan O Line", color: "#7D499D" },
-    TML: { code: "TML", name_tc: "屯馬綫", name_en: "Tuen Ma Line", color: "#923011" },
-    EAL: { code: "EAL", name_tc: "東鐵綫", name_en: "East Rail Line", color: "#53B7E8" },
-    TCL: { code: "TCL", name_tc: "東涌綫", name_en: "Tung Chung Line", color: "#F7943E" },
-    AEL: { code: "AEL", name_tc: "機場快綫", name_en: "Airport Express", color: "#00888A" },
-    SIL: { code: "SIL", name_tc: "南港島綫", name_en: "South Island Line", color: "#BAC429" },
-    DRL: { code: "DRL", name_tc: "迪士尼綫", name_en: "Disneyland Resort Line", color: "#F173AC" }
+    ISL: { code: "ISL", name_tc: "港島綫", name_en: "Island Line", color: "#007DC5", peak: "2–3 分鐘", offPeak: "4–6 分鐘", hours: "06:00–01:00" },
+    TWL: { code: "TWL", name_tc: "荃灣綫", name_en: "Tsuen Wan Line", color: "#ED1D24", peak: "2–3 分鐘", offPeak: "4–6 分鐘", hours: "06:00–01:00" },
+    KTL: { code: "KTL", name_tc: "觀塘綫", name_en: "Kwun Tong Line", color: "#00AB4E", peak: "2–3 分鐘", offPeak: "4–6 分鐘", hours: "06:00–01:00" },
+    TKL: { code: "TKL", name_tc: "將軍澳綫", name_en: "Tseung Kwan O Line", color: "#7D499D", peak: "2.5–4 分鐘", offPeak: "5–7 分鐘", hours: "06:00–01:00" },
+    TML: { code: "TML", name_tc: "屯馬綫", name_en: "Tuen Ma Line", color: "#923011", peak: "2.5–4 分鐘", offPeak: "5–7 分鐘", hours: "05:55–01:00" },
+    EAL: { code: "EAL", name_tc: "東鐵綫", name_en: "East Rail Line", color: "#53B7E8", peak: "2.5–4 分鐘", offPeak: "5–7 分鐘", hours: "05:30–00:30" },
+    TCL: { code: "TCL", name_tc: "東涌綫", name_en: "Tung Chung Line", color: "#F7943E", peak: "4–6 分鐘", offPeak: "7–10 分鐘", hours: "06:00–00:50" },
+    AEL: { code: "AEL", name_tc: "機場快綫", name_en: "Airport Express", color: "#00888A", peak: "10 分鐘", offPeak: "10–12 分鐘", hours: "05:50–00:48" },
+    SIL: { code: "SIL", name_tc: "南港島綫", name_en: "South Island Line", color: "#BAC429", peak: "3–4 分鐘", offPeak: "5–7 分鐘", hours: "06:00–01:00" },
+    DRL: { code: "DRL", name_tc: "迪士尼綫", name_en: "Disneyland Resort Line", color: "#F173AC", peak: "10 分鐘", offPeak: "10 分鐘", hours: "06:15–00:40" }
   };
 
   // Station code -> [name_tc, name_en, lat, lng, wheelchairLiftTip]
@@ -416,37 +416,84 @@
       .slice(0, 3);
   }
 
-  async function fetchMtrEta(line, sta) {
+  function getLineScheduleInfo(lineCode) {
+    const line = LINES[lineCode];
+    if (!line) return null;
+    const h = new Date().getHours();
+    const isPeak = (h >= 7 && h < 10) || (h >= 17 && h < 20);
+    return {
+      ...line,
+      isPeak,
+      currentHeadway: isPeak ? line.peak : line.offPeak,
+      periodLabel: isPeak ? "繁忙時間" : "非繁忙時間"
+    };
+  }
+
+  function getLineStations(lineCode) {
+    const seq = LINE_SEQUENCES[lineCode] || [];
+    return seq.map(code => makeStaObj(code)).filter(Boolean);
+  }
+
+  function formatTrainTime(timeStr) {
+    if (!timeStr) return "";
+    const m = timeStr.match(/(\d{2}:\d{2})/);
+    return m ? m[1] : "";
+  }
+
+  async function fetchMtrSchedule(line, sta) {
     try {
       const res = await fetch(`${MTR_API}?line=${encodeURIComponent(line)}&sta=${encodeURIComponent(sta)}&lang=TC`);
-      if (!res.ok) return [];
+      if (!res.ok) return { up: [], down: [], info: getLineScheduleInfo(line) };
       const json = await res.json();
       const key = `${line}-${sta}`;
       const block = json?.data?.[key];
-      if (!block) return [];
-
       const now = Date.now();
-      const merged = [...(block.UP || []), ...(block.DOWN || [])]
-        .filter(t => t.time)
-        .map(t => {
-          const min = Math.max(0, Math.round((new Date(t.time.replace(" ", "T") + "+08:00").getTime() - now) / 60000));
-          return { min, dest: t.dest, plat: t.plat };
-        })
-        .filter(t => t.min <= 60)
-        .sort((a, b) => a.min - b.min)
-        .slice(0, 3);
 
-      return merged;
+      const mapList = (arr) =>
+        (arr || [])
+          .filter(t => t.time)
+          .map(t => {
+            const min = Math.max(0, Math.round((new Date(t.time.replace(" ", "T") + "+08:00").getTime() - now) / 60000));
+            const destInfo = STATIONS[t.dest];
+            return {
+              min,
+              timeStr: formatTrainTime(t.time),
+              dest: t.dest,
+              dest_tc: destInfo ? destInfo[0] : t.dest,
+              plat: t.plat || ""
+            };
+          })
+          .filter(t => t.min <= 60)
+          .sort((a, b) => a.min - b.min)
+          .slice(0, 4);
+
+      return {
+        up: mapList(block?.UP),
+        down: mapList(block?.DOWN),
+        info: getLineScheduleInfo(line)
+      };
     } catch {
-      return [];
+      return { up: [], down: [], info: getLineScheduleInfo(line) };
     }
+  }
+
+  async function fetchMtrEta(line, sta) {
+    const sched = await fetchMtrSchedule(line, sta);
+    const merged = [...sched.up, ...sched.down]
+      .sort((a, b) => a.min - b.min)
+      .slice(0, 3);
+    return merged;
   }
 
   window.HKMTR = {
     LINES,
     STATIONS,
+    LINE_SEQUENCES,
     findNearestStations,
     computeMtrRoutes,
+    getLineScheduleInfo,
+    getLineStations,
+    fetchMtrSchedule,
     fetchMtrEta
   };
 })();

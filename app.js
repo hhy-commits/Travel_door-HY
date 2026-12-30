@@ -2150,6 +2150,7 @@
                 <span class="eta-chips" id="detailEta_${idx}"><span class="eta-chip loading">讀取 ETA…</span></span>
               </div>
               <div style="margin-top:6px;">乘坐 <strong>${leg.numStops}</strong> 個站 · 車程約 <strong>${leg.busEstMin}</strong> 分鐘</div>
+              ${leg.routeInfo.isMtr ? `<div id="mtrSchedBox_${idx}"></div>` : ""}
               ${
                 midStops.length
                   ? `<button class="toggle-stops-btn" data-toggle-stops="${idx}">▾ 展開中途站 (${midStops.length} 站)</button>
@@ -2301,6 +2302,48 @@
     }
   }
 
+  function renderMtrScheduleTableHtml(sched) {
+    if (!sched || !sched.info) return "";
+    const renderDir = (list, label) => {
+      if (!list || !list.length) return "";
+      return `
+        <div class="mtr-dir-group">
+          <div class="mtr-dir-title">${label}</div>
+          ${list
+            .map(
+              t => `
+            <div class="mtr-train-row">
+              <div class="mtr-train-left">
+                ${t.plat ? `<span class="mtr-plat-pill">${escapeHtml(t.plat)} 月台</span>` : ""}
+                <span>往 <strong>${escapeHtml(t.dest_tc)}</strong></span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                ${t.timeStr ? `<span class="mtr-train-clock">${escapeHtml(t.timeStr)}</span>` : ""}
+                <span class="eta-chip ${t.min <= 2 ? "soon" : ""}">${t.min <= 1 ? "即將到站" : `${t.min} 分鐘`}</span>
+              </div>
+            </div>`
+            )
+            .join("")}
+        </div>`;
+    };
+
+    const info = sched.info;
+    const upHtml = renderDir(sched.up, "上行方向列車");
+    const downHtml = renderDir(sched.down, "下行方向列車");
+    const body = upHtml || downHtml
+      ? `${upHtml}${downHtml}`
+      : `<div style="font-size:11.5px;color:#64748b;">現時暫無即時班次資料，參考班距：${escapeHtml(info.currentHeadway)}</div>`;
+
+    return `
+      <div class="mtr-sched-meta">
+        <span>🕒 服務時間：${escapeHtml(info.hours)}</span>
+        <span>${escapeHtml(info.periodLabel)}約 ${escapeHtml(info.currentHeadway)}</span>
+      </div>
+      <div style="font-size:10.5px;color:#475569;">繁忙 ${escapeHtml(info.peak)} · 非繁忙 ${escapeHtml(info.offPeak)}</div>
+      ${body}
+    `;
+  }
+
   async function loadDetailEtas(journey, force) {
     for (let i = 0; i < journey.legs.length; i++) {
       const leg = journey.legs[i];
@@ -2308,16 +2351,27 @@
       if (!box) continue;
       if (force) box.innerHTML = `<span class="eta-chip loading">更新中…</span>`;
 
-      if (journey.mode === "mtr" && window.HKMTR) {
-        const items = await window.HKMTR.fetchMtrEta(leg.routeInfo.shortCode, leg.boardStop.code);
-        box.innerHTML = items.length
-          ? renderEtaChipsHtml(items)
-          : `<span class="eta-chip">約 3-5 分鐘一班</span>`;
+      if (leg.routeInfo.isMtr && window.HKMTR) {
+        const sched = await window.HKMTR.fetchMtrSchedule(leg.routeInfo.shortCode, leg.boardStop.code);
+        const merged = [...sched.up, ...sched.down].sort((a, b) => a.min - b.min).slice(0, 3);
+        box.innerHTML = merged.length
+          ? renderEtaChipsHtml(merged)
+          : `<span class="eta-chip">${escapeHtml(sched.info?.currentHeadway || "約 3-5 分鐘")}一班</span>`;
+
+        const schedHost = document.getElementById(`mtrSchedBox_${i}`);
+        if (schedHost) {
+          schedHost.innerHTML = `<div class="mtr-sched-box">${renderMtrScheduleTableHtml(sched)}</div>`;
+        }
         continue;
       }
 
-      if (journey.mode === "minibus") {
+      if (leg.routeInfo.isGmb) {
         box.innerHTML = `<span class="eta-chip">綠色專線小巴 (${escapeHtml(leg.routeInfo.region)})</span>`;
+        continue;
+      }
+
+      if (leg.routeInfo.isCtb) {
+        box.innerHTML = `<span class="eta-chip">城巴</span>`;
         continue;
       }
 
@@ -2781,13 +2835,34 @@
   let dirOperator = "all";
 
   function renderDirectoryList() {
-    if (!window.HKCTBGMB || !el.directoryList) return;
-    const items = window.HKCTBGMB.searchDirectory(el.dirSearchInput.value, dirOperator);
+    if (!el.directoryList) return;
+    const q = (el.dirSearchInput.value || "").trim().toLowerCase();
+    const items = [];
+
+    if ((dirOperator === "all" || dirOperator === "mtr") && window.HKMTR) {
+      for (const [code, line] of Object.entries(window.HKMTR.LINES)) {
+        if (!q || code.toLowerCase().includes(q) || line.name_tc.includes(q) || line.name_en.toLowerCase().includes(q)) {
+          items.push({
+            type: "mtr",
+            badge: code,
+            color: line.color,
+            title: `${line.name_tc}（${line.name_en}）`,
+            sub: `服務 ${line.hours} · 繁忙 ${line.peak} · 非繁忙 ${line.offPeak}`,
+            raw: line
+          });
+        }
+      }
+    }
+
+    if (window.HKCTBGMB && dirOperator !== "mtr") {
+      items.push(...window.HKCTBGMB.searchDirectory(el.dirSearchInput.value, dirOperator));
+    }
+
     el.directoryDetail.classList.add("hidden");
     el.directoryList.classList.remove("hidden");
 
     if (!items.length) {
-      el.directoryList.innerHTML = `<div class="empty-state compact"><div class="empty-illustration">🔍</div><h3>搵唔到相關路線</h3><p>試下輸入其他路線號（如 10、962X、40、A11）或地區名。</p></div>`;
+      el.directoryList.innerHTML = `<div class="empty-state compact"><div class="empty-illustration">🔍</div><h3>搵唔到相關路線</h3><p>試下輸入其他路線號（如 TWL、10、962X、40、A11）或地區名。</p></div>`;
       return;
     }
 
@@ -2795,12 +2870,12 @@
       .map(
         (it, idx) => `
       <div class="dir-item-card" data-dir-idx="${idx}">
-        <span class="bus-badge ${it.type === "ctb" ? "ctb" : "gmb"}">${escapeHtml(it.badge)}</span>
+        <span class="bus-badge ${it.type === "mtr" ? "mtr" : it.type === "ctb" ? "ctb" : "gmb"}" ${it.color ? `style="background:${it.color}"` : ""}>${escapeHtml(it.badge)}</span>
         <div class="dir-item-main">
           <div class="dir-item-title">${escapeHtml(it.title)}</div>
           <div class="dir-item-sub">${escapeHtml(it.sub)}</div>
         </div>
-        <span class="mode-label-pill ${it.type}">${it.type === "ctb" ? "城巴" : "小巴"}</span>
+        <span class="mode-label-pill ${it.type}">${it.type === "mtr" ? "港鐵" : it.type === "ctb" ? "城巴" : "小巴"}</span>
       </div>`
       )
       .join("");
@@ -2830,7 +2905,11 @@
       let lineColor = "#f5b700";
       let gmbMeta = null;
 
-      if (item.type === "ctb") {
+      if (item.type === "mtr" && window.HKMTR) {
+        stops = window.HKMTR.getLineStations(item.raw.code);
+        lineColor = item.raw.color;
+        title = `${item.raw.name_tc} · 服務 ${item.raw.hours}（繁忙 ${item.raw.peak} / 非繁忙 ${item.raw.offPeak}）`;
+      } else if (item.type === "ctb") {
         stops = await window.HKCTBGMB.loadCtbRouteStops(item.raw.route, "outbound");
         lineColor = "#e6a800";
       } else {
@@ -2904,7 +2983,20 @@
           if (!etaBox) return;
           etaBox.innerHTML = `<span class="eta-chip loading">讀取中…</span>`;
           let etas = [];
-          if (item.type === "ctb") {
+          if (item.type === "mtr" && window.HKMTR) {
+            const sched = await window.HKMTR.fetchMtrSchedule(item.raw.code, s.code);
+            etaBox.innerHTML = `<span class="eta-chip">已載入班次</span>`;
+            const hostId = `dirMtrDetail_${i}`;
+            let host = document.getElementById(hostId);
+            if (!host) {
+              host = document.createElement("div");
+              host.id = hostId;
+              host.className = "mtr-sched-box";
+              row.insertAdjacentElement("afterend", host);
+            }
+            host.innerHTML = renderMtrScheduleTableHtml(sched);
+            return;
+          } else if (item.type === "ctb") {
             etas = await window.HKCTBGMB.fetchCtbEta(s.id, item.raw.route);
           } else if (gmbMeta) {
             etas = await window.HKCTBGMB.fetchGmbEta(gmbMeta.routeId, gmbMeta.routeSeq, s.seq);
