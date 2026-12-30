@@ -2493,6 +2493,39 @@ button {
   color: #b91c1c;
 }
 
+/* Google Maps-style Voice Mic Button inside Origin / Dest inputs */
+.autocomplete-wrap input {
+  padding-right: 68px;
+}
+
+.mic-btn {
+  right: 36px;
+  color: var(--text-muted);
+}
+
+.mic-btn:hover {
+  color: var(--door-pink);
+  background: var(--door-pink-soft);
+}
+
+.mic-btn.listening {
+  color: #fff;
+  background: #e11d48;
+  animation: pulseMic 1s infinite ease-in-out;
+}
+
+@keyframes pulseMic {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45); }
+  50% { transform: scale(1.08); box-shadow: 0 0 0 6px rgba(225, 29, 72, 0); }
+}
+
+.suggestion-badge.core {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+
 
 
 

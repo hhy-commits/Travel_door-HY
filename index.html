@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261230b" />
+  <link rel="stylesheet" href="./styles.css?v=20261230c" />
 </head>
 <body>
   <div class="app-shell">
@@ -60,10 +60,13 @@
                 <input
                   type="text"
                   id="originInput"
-                  placeholder="起點（輸入地點、地址或按定位）"
+                  placeholder="起點（可講出地段如：美孚）"
                   autocomplete="off"
                   aria-label="起點位置"
                 />
+                <button class="icon-btn mic-btn" id="voiceOriginBtn" type="button" title="語音講出起點（如：美孚）" aria-label="語音輸入起點">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                </button>
                 <button class="icon-btn" id="locateOriginBtn" title="使用我的目前位置" aria-label="使用目前位置">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/></svg>
                 </button>
@@ -84,10 +87,13 @@
                 <input
                   type="text"
                   id="destInput"
-                  placeholder="目的地（例如：尖沙咀、沙田、機場…）"
+                  placeholder="目的地（可講出地段如：尖沙咀、沙田）"
                   autocomplete="off"
                   aria-label="目的地"
                 />
+                <button class="icon-btn mic-btn" id="voiceDestBtn" type="button" title="語音講出目的地（如：中環）" aria-label="語音輸入目的地">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+                </button>
                 <button class="icon-btn clear-btn hidden" id="clearDestBtn" title="清除目的地" aria-label="清除目的地">×</button>
                 <div class="suggestions-dropdown hidden" id="destSuggestions"></div>
               </div>
@@ -328,12 +334,13 @@
   <!-- Toast Notification -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./mtr-data.js?v=20261230b"></script>
-  <script src="./citybus-gmb.js?v=20261230b"></script>
-  <script src="./red-minibus.js?v=20261230b"></script>
-  <script src="./terrain.js?v=20261230b"></script>
-  <script src="./walking.js?v=20261230b"></script>
-  <script src="./ai-advisor.js?v=20261230b"></script>
-  <script src="./app.js?v=20261230b"></script>
+  <script src="./mtr-data.js?v=20261230c"></script>
+  <script src="./citybus-gmb.js?v=20261230c"></script>
+  <script src="./red-minibus.js?v=20261230c"></script>
+  <script src="./hk-places.js?v=20261230c"></script>
+  <script src="./terrain.js?v=20261230c"></script>
+  <script src="./walking.js?v=20261230c"></script>
+  <script src="./ai-advisor.js?v=20261230c"></script>
+  <script src="./app.js?v=20261230c"></script>
 </body>
 </html>

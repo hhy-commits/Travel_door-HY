@@ -109,6 +109,8 @@
     originSuggestions: document.getElementById("originSuggestions"),
     destSuggestions: document.getElementById("destSuggestions"),
     locateOriginBtn: document.getElementById("locateOriginBtn"),
+    voiceOriginBtn: document.getElementById("voiceOriginBtn"),
+    voiceDestBtn: document.getElementById("voiceDestBtn"),
     clearDestBtn: document.getElementById("clearDestBtn"),
     swapBtn: document.getElementById("swapBtn"),
     pickOriginMapBtn: document.getElementById("pickOriginMapBtn"),
@@ -752,6 +754,14 @@
       out.push(item);
     };
 
+    // 0. Core District / Hub lookup (Google Maps-style: saying just "美孚" snaps to its busy core hub!)
+    if (window.HKPlaces) {
+      const coreHits = window.HKPlaces.matchCoreHubs(q);
+      for (const c of coreHits) {
+        pushUnique(c);
+      }
+    }
+
     // 1. Curated Quick Places
     for (const p of QUICK_PLACES) {
       if (
@@ -854,7 +864,7 @@
           <div class="suggestion-title">${escapeHtml(item.name)}</div>
           <div class="suggestion-sub">${escapeHtml(item.sub || item.en || "")}</div>
         </div>
-        <span class="suggestion-badge">${escapeHtml(item.source)}</span>
+        <span class="suggestion-badge ${item.source === "核心地段" ? "core" : ""}">${escapeHtml(item.source)}</span>
       </div>`
       )
       .join("");
@@ -3270,6 +3280,41 @@
       });
     });
 
+    const wireVoiceButton = (btn, target) => {
+      if (!btn) return;
+      btn.addEventListener("click", () => {
+        if (!window.HKPlaces) return;
+        window.HKPlaces.startVoiceInput({
+          onStart: () => {
+            btn.classList.add("listening");
+            showToast(target === "origin" ? "🎤 請講出起點（例如：美孚、旺角）" : "🎤 請講出目的地（例如：尖沙咀、沙田）", 3500);
+          },
+          onEnd: () => {
+            btn.classList.remove("listening");
+          },
+          onError: (msg) => {
+            btn.classList.remove("listening");
+            showToast(msg, 3500);
+          },
+          onResult: async (cleaned, raw) => {
+            showToast(`🎙️ 聽到：「${raw}」→ 定位「${cleaned}」`, 2600);
+            const coreHits = window.HKPlaces.matchCoreHubs(cleaned);
+            const best = coreHits[0] || (await searchPlaces(cleaned))[0];
+            if (best) {
+              setEndpoint(target, best);
+              if (state.origin && state.dest) runRouteSearch();
+            } else {
+              if (target === "origin") el.originInput.value = cleaned;
+              else el.destInput.value = cleaned;
+              showToast(`搵唔到「${cleaned}」，請試講其他地段名`);
+            }
+          }
+        });
+      });
+    };
+    wireVoiceButton(el.voiceOriginBtn, "origin");
+    wireVoiceButton(el.voiceDestBtn, "dest");
+
     el.clearDestBtn.addEventListener("click", () => {
       setEndpoint("dest", null);
       el.destInput.focus();
@@ -3551,7 +3596,7 @@
             <div class="suggestion-title">${escapeHtml(item.name)}</div>
             <div class="suggestion-sub">${escapeHtml(item.sub || item.en || "")}</div>
           </div>
-          <span class="suggestion-badge">${escapeHtml(item.source)}</span>
+          <span class="suggestion-badge ${item.source === "核心地段" ? "core" : ""}">${escapeHtml(item.source)}</span>
         </button>`
         )
         .join("");
