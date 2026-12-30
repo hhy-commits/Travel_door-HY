@@ -1506,8 +1506,12 @@
     { region: "NT", route: "44", orig: "屯門市廣場", dest: "上水", origLat: 22.3929, origLng: 113.9768, destLat: 22.5011, destLng: 114.1280, estMin: 35 },
     { region: "NT", route: "65A", orig: "沙田", dest: "黃泥頭", origLat: 22.3827, origLng: 114.1875, destLat: 22.3790, destLng: 114.2140, estMin: 14 },
     { region: "NT", route: "81K", orig: "新田圍", dest: "穗禾苑", origLat: 22.3712, origLng: 114.1877, destLat: 22.3991, destLng: 114.1955, estMin: 22 },
+    { region: "NT", route: "46M", orig: "浩景臺", dest: "荔景站", origLat: 22.3490, origLng: 114.1325, destLat: 22.3484, destLng: 114.1261, estMin: 12 },
     { region: "NT", route: "89", orig: "荃灣", dest: "葵芳", origLat: 22.3736, origLng: 114.1178, destLat: 22.3570, destLng: 114.1279, estMin: 14 },
     { region: "NT", route: "90A", orig: "葵涌醫院", dest: "美孚", origLat: 22.3413, origLng: 114.1322, destLat: 22.3377, destLng: 114.1376, estMin: 10 },
+    { region: "NT", route: "90M", orig: "浩景臺", dest: "美孚", origLat: 22.3490, origLng: 114.1325, destLat: 22.3377, destLng: 114.1376, estMin: 14 },
+    { region: "NT", route: "90P", orig: "瑪嘉烈醫院", dest: "美孚", origLat: 22.3424, origLng: 114.1342, destLat: 22.3377, destLng: 114.1376, estMin: 10 },
+    { region: "NT", route: "91A", orig: "浩景臺", dest: "葵芳", origLat: 22.3490, origLng: 114.1325, destLat: 22.3570, destLng: 114.1279, estMin: 14 },
     { region: "NT", route: "95", orig: "荃灣", dest: "深井", origLat: 22.3736, origLng: 114.1178, destLat: 22.3670, destLng: 114.0600, estMin: 18 },
     { region: "NT", route: "101M", orig: "坑口", dest: "西貢", origLat: 22.3157, origLng: 114.2644, destLat: 22.3826, destLng: 114.2738, estMin: 22 },
     { region: "NT", route: "102", orig: "坑口", dest: "新蒲崗", origLat: 22.3157, origLng: 114.2644, destLat: 22.3358, destLng: 114.1966, estMin: 25 },
@@ -1515,6 +1519,8 @@
     { region: "NT", route: "301", orig: "荃灣", dest: "荃灣廣場", origLat: 22.3736, origLng: 114.1178, destLat: 22.3709, destLng: 114.1114, estMin: 8 },
     { region: "NT", route: "313", orig: "荃灣", dest: "瑪嘉烈醫院", origLat: 22.3736, origLng: 114.1178, destLat: 22.3424, destLng: 114.1342, estMin: 16 },
     { region: "NT", route: "407", orig: "長宏", dest: "瑪嘉烈醫院", origLat: 22.3602, origLng: 114.0983, destLat: 22.3424, destLng: 114.1342, estMin: 22 },
+    { region: "NT", route: "407A", orig: "葵芳", dest: "瑪嘉烈醫院", origLat: 22.3570, origLng: 114.1279, destLat: 22.3424, destLng: 114.1342, estMin: 12 },
+    { region: "NT", route: "411", orig: "浩景臺", dest: "深水埗", origLat: 22.3490, origLng: 114.1325, destLat: 22.3309, destLng: 114.1622, estMin: 22 },
     { region: "NT", route: "481", orig: "荃灣", dest: "火炭", origLat: 22.3736, origLng: 114.1178, destLat: 22.3952, destLng: 114.1983, estMin: 26 },
     { region: "NT", route: "501S", orig: "觀塘", dest: "將軍澳", origLat: 22.3122, origLng: 114.2264, destLat: 22.3078, destLng: 114.2597, estMin: 18 },
     { region: "NT", route: "601", orig: "元朗", dest: "北圍村", origLat: 22.4461, origLng: 114.0352, destLat: 22.4418, destLng: 114.0604, estMin: 14 },
@@ -1930,6 +1936,31 @@
             }
           });
         }
+
+        // Real stop-level Green Minibus (GMB) matching using official Transport Dept stop sequences!
+        if (window.HKCTBGMB?.matchGmbRoutesByStops) {
+          const origRef = state.origin;
+          const destRef = state.dest;
+          window.HKCTBGMB.matchGmbRoutesByStops(origRef, destRef, POPULAR_GMB, 950).then(realGmbRoutes => {
+            if (!realGmbRoutes.length || state.origin !== origRef || state.dest !== destRef) return;
+            // Replace coarse endpoint-only GMB guesses with real stop-level GMB routes
+            const realRouteCodes = new Set(realGmbRoutes.map(x => `${x.legs[0].routeInfo.region}|${x.legs[0].routeInfo.route}`));
+            state.results = state.results.filter(r => {
+              if (r.mode !== "minibus" || r.isRedMinibus || r.isRealGmbStops) return true;
+              const code = `${r.legs[0].routeInfo.region}|${r.legs[0].routeInfo.route}`;
+              return !realRouteCodes.has(code);
+            });
+            // Deduplicate if already added
+            const existingIds = new Set(state.results.map(x => x.id));
+            for (const gr of realGmbRoutes) {
+              if (!existingIds.has(gr.id)) state.results.push(gr);
+            }
+            if (!state.selectedResultId) {
+              renderResultsList();
+              showSmartOriginHubAdvice();
+            }
+          });
+        }
       } else {
         el.filterBar.classList.add("hidden");
         state.layers.route.clearLayers();
@@ -2014,6 +2045,13 @@
         }
 
         if (leg.routeInfo.isGmb) {
+          if (leg.routeInfo.routeId && leg.boardStop.seq && window.HKCTBGMB?.fetchGmbEta) {
+            const items = await window.HKCTBGMB.fetchGmbEta(leg.routeInfo.routeId, leg.routeInfo.routeSeq, leg.boardStop.seq);
+            container.innerHTML = items.length
+              ? renderEtaChipsHtml(items)
+              : `<span class="eta-chip">專線小巴 ${escapeHtml(leg.routeInfo.region)}</span>`;
+            return;
+          }
           container.innerHTML = `<span class="eta-chip">專線小巴 ${escapeHtml(leg.routeInfo.region)}</span>`;
           return;
         }
@@ -2433,6 +2471,13 @@
       }
 
       if (leg.routeInfo.isGmb) {
+        if (leg.routeInfo.routeId && leg.boardStop.seq && window.HKCTBGMB?.fetchGmbEta) {
+          const items = await window.HKCTBGMB.fetchGmbEta(leg.routeInfo.routeId, leg.routeInfo.routeSeq, leg.boardStop.seq);
+          box.innerHTML = items.length
+            ? renderEtaChipsHtml(items)
+            : `<span class="eta-chip">綠色專線小巴 (${escapeHtml(leg.routeInfo.region)})</span>`;
+          continue;
+        }
         box.innerHTML = `<span class="eta-chip">綠色專線小巴 (${escapeHtml(leg.routeInfo.region)})</span>`;
         continue;
       }

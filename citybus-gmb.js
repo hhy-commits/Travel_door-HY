@@ -288,8 +288,8 @@
     }
   }
 
-  // Load FULL real route metadata & stop coordinates for ANY Green Minibus (GMB) route
-  async function loadGmbRouteDetail(region, routeCode) {
+  // Load FULL real route metadata & stop coordinates for ANY Green Minibus (GMB) route (all directions!)
+  async function loadGmbRouteDetail(region, routeCode, preferredSeq = null) {
     const key = `${region}|${routeCode}`;
     let meta = state.gmbMetaCache.get(key);
     if (!meta) {
@@ -302,7 +302,7 @@
     if (!meta.length) return null;
 
     const first = meta[0];
-    const dir = first.directions?.[0];
+    const dir = (preferredSeq != null && first.directions?.find(d => d.route_seq === preferredSeq)) || first.directions?.[0];
     if (!dir) return null;
 
     const rsRes = await fetch(`${GMB_API}/route-stop/${first.route_id}/${dir.route_seq}`);
@@ -311,7 +311,7 @@
     const rsList = rsJson?.data?.route_stops || [];
 
     const stops = new Array(rsList.length);
-    const batchSize = 8;
+    const batchSize = 10;
     for (let i = 0; i < rsList.length; i += batchSize) {
       const slice = rsList.slice(i, i + batchSize);
       const fetched = await Promise.all(
@@ -354,8 +354,155 @@
       orig_en: dir.orig_en || "",
       dest_en: dir.dest_en || "",
       description_tc: first.description_tc || "",
+      directions: first.directions || [],
       stops: stops.filter(Boolean)
     };
+  }
+
+  // Load ALL directions for a GMB route (cached)
+  const gmbAllDirsCache = new Map();
+  async function loadGmbAllDirections(region, routeCode) {
+    const key = `${region}|${routeCode}`;
+    if (gmbAllDirsCache.has(key)) return gmbAllDirsCache.get(key);
+    try {
+      const first = await loadGmbRouteDetail(region, routeCode);
+      if (!first) return [];
+      const results = [first];
+      const extraDirs = (first.directions || []).slice(1, 2);
+      for (const d of extraDirs) {
+        const other = await loadGmbRouteDetail(region, routeCode, d.route_seq);
+        if (other && other.stops?.length) results.push(other);
+      }
+      gmbAllDirsCache.set(key, results);
+      return results;
+    } catch {
+      return [];
+    }
+  }
+
+  function haversineMetersLocal(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = d => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  // Real stop-level Green Minibus route matching (considers ALL intermediate stops & directions!)
+  async function matchGmbRoutesByStops(origin, dest, candidateRoutes, maxWalkM = 950) {
+    if (!origin || !dest || !candidateRoutes?.length) return [];
+
+    // Filter candidate routes close to the origin/dest corridor (within 4km)
+    const nearbyCandidates = candidateRoutes.filter(g => {
+      const minLat = Math.min(g.origLat, g.destLat) - 0.035;
+      const maxLat = Math.max(g.origLat, g.destLat) + 0.035;
+      const minLng = Math.min(g.origLng, g.destLng) - 0.035;
+      const maxLng = Math.max(g.origLng, g.destLng) + 0.035;
+      const oIn = origin.lat >= minLat && origin.lat <= maxLat && origin.lng >= minLng && origin.lng <= maxLng;
+      const dIn = dest.lat >= minLat && dest.lat <= maxLat && dest.lng >= minLng && dest.lng <= maxLng;
+      return oIn && dIn;
+    }).slice(0, 14);
+
+    if (!nearbyCandidates.length) return [];
+
+    const matches = [];
+    const seen = new Set();
+
+    await Promise.all(
+      nearbyCandidates.map(async g => {
+        const dirs = await loadGmbAllDirections(g.region, g.route);
+        let bestForRoute = null;
+
+        for (const detail of dirs) {
+          const stops = detail.stops || [];
+          if (stops.length < 2) continue;
+
+          const boardOptions = [];
+          const alightOptions = [];
+          for (let i = 0; i < stops.length; i++) {
+            const s = stops[i];
+            const dO = haversineMetersLocal(origin.lat, origin.lng, s.lat, s.lng);
+            const dD = haversineMetersLocal(dest.lat, dest.lng, s.lat, s.lng);
+            if (dO <= maxWalkM) boardOptions.push({ idx: i, stop: s, dist: dO });
+            if (dD <= maxWalkM) alightOptions.push({ idx: i, stop: s, dist: dD });
+          }
+
+          if (!boardOptions.length || !alightOptions.length) continue;
+
+          for (const b of boardOptions) {
+            for (const a of alightOptions) {
+              if (a.idx <= b.idx) continue;
+              const numStops = a.idx - b.idx;
+              const totalWalk = b.dist + a.dist;
+              const score = totalWalk * 1.2 + numStops * 95;
+              if (!bestForRoute || score < bestForRoute.score) {
+                bestForRoute = {
+                  score,
+                  detail,
+                  boardIdx: b.idx,
+                  alightIdx: a.idx,
+                  boardStop: b.stop,
+                  alightStop: a.stop,
+                  walkTo: b.dist,
+                  walkFrom: a.dist,
+                  numStops,
+                  totalWalk
+                };
+              }
+            }
+          }
+        }
+
+        if (bestForRoute) {
+          const sig = `${g.region}|${g.route}`;
+          if (seen.has(sig)) return;
+          seen.add(sig);
+
+          const { detail, boardIdx, alightIdx, boardStop, alightStop, walkTo, walkFrom, numStops, totalWalk } = bestForRoute;
+          const legStops = detail.stops.slice(boardIdx, alightIdx + 1);
+          const walkToDist = Math.round(walkTo);
+          const walkFromDist = Math.round(walkFrom);
+          const busEstMin = Math.max(4, Math.round(numStops * 2.0 + 2));
+          const totalEstMin = Math.max(1, Math.round(walkToDist / 72)) + busEstMin + Math.max(1, Math.round(walkFromDist / 72));
+
+          matches.push({
+            id: `GMBSTOP|${g.region}|${g.route}|${detail.routeSeq}|${boardStop.id}|${alightStop.id}`,
+            mode: "minibus",
+            type: "direct",
+            isRealGmbStops: true,
+            wheelchairOk: false,
+            wheelchairNote: "一般綠色專線小巴並非低地台設計，不建議輪椅或大件嬰兒車使用",
+            legs: [
+              {
+                routeInfo: {
+                  route: g.route,
+                  region: g.region,
+                  routeId: detail.routeId,
+                  routeSeq: detail.routeSeq,
+                  dest_tc: detail.dest_tc || g.dest,
+                  isGmb: true
+                },
+                boardStop,
+                alightStop,
+                stops: legStops,
+                numStops,
+                busEstMin
+              }
+            ],
+            walkToDist,
+            walkFromDist,
+            transferWalkDist: 0,
+            totalWalkDist: Math.round(totalWalk),
+            totalStops: numStops,
+            totalEstMin,
+            smartScore: totalEstMin * 10 + (totalWalk / 72) * 3.5 + 15
+          });
+        }
+      })
+    );
+
+    return matches;
   }
 
   async function fetchGmbEta(routeId, routeSeq, stopSeq) {
@@ -407,6 +554,8 @@
     loadCtbRouteStops,
     fetchCtbEta,
     loadGmbRouteDetail,
+    loadGmbAllDirections,
+    matchGmbRoutesByStops,
     fetchGmbEta,
     matchCtbForTrip
   };
