@@ -580,7 +580,7 @@
               : "";
       const pinEmoji = leg.routeInfo.isMtr ? "🚇" : leg.routeInfo.isGmb ? "🚐" : "🚌";
 
-      L.polyline(coords, {
+      const routePoly = L.polyline(coords, {
         color: lineColor,
         weight: 6,
         opacity: 0.9,
@@ -588,6 +588,16 @@
         lineJoin: "round",
         lineCap: "round"
       }).addTo(state.layers.route);
+
+      // Snap road vehicles (Bus / Green Minibus / Red Minibus) to real HK roads just like Google Maps!
+      if (!leg.routeInfo.isMtr && window.HKWalking?.getRoadRoute && leg.stops.length >= 2) {
+        const activeLayer = state.layers.route;
+        window.HKWalking.getRoadRoute(leg.stops).then(roadCoords => {
+          if (roadCoords && roadCoords.length >= 2 && activeLayer.hasLayer(routePoly)) {
+            routePoly.setLatLngs(roadCoords);
+          }
+        });
+      }
 
       // Intermediate dots
       for (let i = 1; i < leg.stops.length - 1; i++) {
@@ -1509,7 +1519,8 @@
     { region: "NT", route: "46M", orig: "浩景臺", dest: "荔景站", origLat: 22.3490, origLng: 114.1325, destLat: 22.3484, destLng: 114.1261, estMin: 12 },
     { region: "NT", route: "89", orig: "荃灣", dest: "葵芳", origLat: 22.3736, origLng: 114.1178, destLat: 22.3570, destLng: 114.1279, estMin: 14 },
     { region: "NT", route: "90A", orig: "葵涌醫院", dest: "美孚", origLat: 22.3413, origLng: 114.1322, destLat: 22.3377, destLng: 114.1376, estMin: 10 },
-    { region: "NT", route: "90M", orig: "浩景臺", dest: "美孚", origLat: 22.3490, origLng: 114.1325, destLat: 22.3377, destLng: 114.1376, estMin: 14 },
+    // Also make sure GMB 90M (浩景臺 ⇄ 美孚, right outside 瑪嘉烈醫院荔景大樓!) is accurately indexed in HK & mixed routing
+    { region: "NT", route: "90M", orig: "浩景臺", dest: "美孚", origLat: 22.3490, origLng: 114.1325, destLat: 22.3377, destLng: 114.1376, estMin: 14, note: "經瑪嘉烈醫院荔景大樓" },
     { region: "NT", route: "90P", orig: "瑪嘉烈醫院", dest: "美孚", origLat: 22.3424, origLng: 114.1342, destLat: 22.3377, destLng: 114.1376, estMin: 10 },
     { region: "NT", route: "91A", orig: "浩景臺", dest: "葵芳", origLat: 22.3490, origLng: 114.1325, destLat: 22.3570, destLng: 114.1279, estMin: 14 },
     { region: "NT", route: "95", orig: "荃灣", dest: "深井", origLat: 22.3736, origLng: 114.1178, destLat: 22.3670, destLng: 114.0600, estMin: 18 },
@@ -1551,7 +1562,7 @@
       const d2Dest = haversineMeters(dest.lat, dest.lng, g.origLat, g.origLng);
 
       let matched = null;
-      if (d1Orig <= 1050 && d1Dest <= 1050) {
+      if (d1Orig <= 550 && d1Dest <= 550) {
         matched = {
           walkTo: d1Orig,
           walkFrom: d1Dest,
@@ -1559,7 +1570,7 @@
           alight: { id: `GMB_${g.route}_D`, name_tc: `${g.dest}小巴站`, name_en: g.dest, lat: g.destLat, lng: g.destLng },
           destLabel: g.dest
         };
-      } else if (d2Orig <= 1050 && d2Dest <= 1050) {
+      } else if (d2Orig <= 550 && d2Dest <= 550) {
         matched = {
           walkTo: d2Orig,
           walkFrom: d2Dest,
@@ -1918,8 +1929,12 @@
       renderResultsList();
 
       const sorted = getSortedResults();
-      if (sorted.length) {
+      if (state.results.length) {
         el.filterBar.classList.remove("hidden");
+      } else {
+        el.filterBar.classList.add("hidden");
+      }
+      if (sorted.length) {
         drawJourneyOnMap(sorted[0]);
         hydrateEtasForTopResults(sorted.slice(0, 8));
         showSmartOriginHubAdvice();
@@ -1941,7 +1956,7 @@
         if (window.HKCTBGMB?.matchGmbRoutesByStops) {
           const origRef = state.origin;
           const destRef = state.dest;
-          window.HKCTBGMB.matchGmbRoutesByStops(origRef, destRef, POPULAR_GMB, 950).then(realGmbRoutes => {
+          window.HKCTBGMB.matchGmbRoutesByStops(origRef, destRef, POPULAR_GMB, 550).then(realGmbRoutes => {
             if (!realGmbRoutes.length || state.origin !== origRef || state.dest !== destRef) return;
             // Replace coarse endpoint-only GMB guesses with real stop-level GMB routes
             const realRouteCodes = new Set(realGmbRoutes.map(x => `${x.legs[0].routeInfo.region}|${x.legs[0].routeInfo.route}`));
@@ -2385,25 +2400,25 @@
 
     // Load real street-level walking turn-by-turn steps into timeline
     if (window.HKWalking) {
-      const bindWalkToggle = (hostId, prefix, walkData) => {
+      const bindWalkToggle = (hostId, prefix, walkData, slopeInfo) => {
         const host = document.getElementById(hostId);
         if (!host || !walkData) return;
-        host.innerHTML = window.HKWalking.renderStepsHtml(walkData, prefix);
+        host.innerHTML = window.HKWalking.renderStepsHtml(walkData, prefix, slopeInfo);
         const btn = host.querySelector(`[data-toggle-walk="${prefix}"]`);
         const box = host.querySelector(`#walkSteps_${prefix}`);
         if (btn && box) {
           btn.addEventListener("click", () => {
             const hidden = box.classList.toggle("hidden");
             btn.textContent = hidden
-              ? `▾ 展開步行細節（${walkData.steps.length} 步 · 約 ${walkData.distanceM} 米）`
+              ? `▾ 展開步行細節（${walkData.isDirectEstimate ? "直線步行估算" : `${walkData.steps.length} 步`} · 約 ${walkData.distanceM} 米）`
               : `▴ 收起步行細節`;
           });
         }
       };
 
       const legLast = journey.legs[journey.legs.length - 1];
-      window.HKWalking.getWalkingRoute(state.origin, leg0.boardStop).then(w => bindWalkToggle("walkStepsHost_start", "start", w));
-      window.HKWalking.getWalkingRoute(legLast.alightStop, state.dest).then(w => bindWalkToggle("walkStepsHost_end", "end", w));
+      window.HKWalking.getWalkingRoute(state.origin, leg0.boardStop).then(w => bindWalkToggle("walkStepsHost_start", "start", w, journey.terrain?.walkToSlope));
+      window.HKWalking.getWalkingRoute(legLast.alightStop, state.dest).then(w => bindWalkToggle("walkStepsHost_end", "end", w, journey.terrain?.walkFromSlope));
     }
   }
 
@@ -3136,19 +3151,28 @@
         return;
       }
 
-      // Draw full real route polyline on the map!
+      // Draw full real route polyline on the map (and snap road vehicles to real HK streets!)
       state.layers.route.clearLayers();
       const coords = stops.map(s => [s.lat, s.lng]);
-      L.polyline(coords, { color: lineColor, weight: 6, opacity: 0.9 }).addTo(state.layers.route);
+      const dirPoly = L.polyline(coords, { color: lineColor, weight: 6, opacity: 0.9, lineJoin: "round", lineCap: "round" }).addTo(state.layers.route);
+      if (item.type !== "mtr" && window.HKWalking?.getRoadRoute && stops.length >= 2) {
+        const activeLayer = state.layers.route;
+        window.HKWalking.getRoadRoute(stops).then(roadCoords => {
+          if (roadCoords && roadCoords.length >= 2 && activeLayer.hasLayer(dirPoly)) {
+            dirPoly.setLatLngs(roadCoords);
+          }
+        });
+      }
       stops.forEach((s, i) => {
+        const roleLabel = i === 0 ? "起點" : i === stops.length - 1 ? "終點" : "途經站";
         L.circleMarker([s.lat, s.lng], {
-          radius: i === 0 || i === stops.length - 1 ? 6 : 4,
+          radius: i === 0 || i === stops.length - 1 ? 7 : 4.5,
           color: "#fff",
-          weight: 1.5,
-          fillColor: lineColor,
+          weight: i === 0 || i === stops.length - 1 ? 2.5 : 1.5,
+          fillColor: i === 0 ? "#10b981" : i === stops.length - 1 ? "#ef4444" : lineColor,
           fillOpacity: 1
         })
-          .bindPopup(`<strong>${i + 1}. ${escapeHtml(s.name_tc)}</strong><br><small>${escapeHtml(s.name_en || "")}</small>`)
+          .bindPopup(`<strong>${i + 1}. ${escapeHtml(s.name_tc)}（${roleLabel}）</strong><br><small>${escapeHtml(s.name_en || "")}</small>`)
           .addTo(state.layers.route);
       });
       state.map.fitBounds(L.latLngBounds(coords), { padding: [40, 40], maxZoom: 15 });

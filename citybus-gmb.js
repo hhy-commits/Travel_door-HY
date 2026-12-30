@@ -390,7 +390,8 @@
   }
 
   // Real stop-level Green Minibus route matching (considers ALL intermediate stops & directions!)
-  async function matchGmbRoutesByStops(origin, dest, candidateRoutes, maxWalkM = 950) {
+  // Uses realistic 550m max walk so distant stops (like 313 Block K vs Lai King Building) are not falsely matched!
+  async function matchGmbRoutesByStops(origin, dest, candidateRoutes, maxWalkM = 550) {
     if (!origin || !dest || !candidateRoutes?.length) return [];
 
     // Filter candidate routes close to the origin/dest corridor (within 4km)

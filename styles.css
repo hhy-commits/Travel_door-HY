@@ -2404,6 +2404,54 @@ button {
   flex-shrink: 0;
 }
 
+.walk-terrain-summary {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.walk-terrain-summary.downhill {
+  background: #e0f2fe;
+  color: #075985;
+  border-color: #bae6fd;
+}
+
+.walk-terrain-summary.gentle {
+  background: #fef9c3;
+  color: #854d0e;
+  border-color: #fde68a;
+}
+
+.walk-terrain-summary.steep {
+  background: #ffedd5;
+  color: #c2410c;
+  border-color: #fdba74;
+}
+
+.walk-gmaps-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 3px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.walk-gmaps-link:hover {
+  background: #dbeafe;
+}
+
 /* MTR Live Train Schedule Table */
 .mtr-sched-box {
   margin-top: 8px;
