@@ -407,12 +407,36 @@
       zoom: 12
     });
 
-    // OpenStreetMap standard open-source tiles (no API key required)
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
-      maxZoom: 19,
-      minZoom: 10
-    }).addTo(state.map);
+    // Base Map Layers: Google Maps (default), Google Satellite Hybrid, OpenStreetMap
+    state.baseLayers = {
+      google: L.tileLayer("https://mt1.google.com/vt/lyrs=m&hl=zh-TW&x={x}&y={y}&z={z}", {
+        attribution: '&copy; Google Maps',
+        maxZoom: 20,
+        minZoom: 10
+      }),
+      satellite: L.tileLayer("https://mt1.google.com/vt/lyrs=y&hl=zh-TW&x={x}&y={y}&z={z}", {
+        attribution: '&copy; Google Maps Satellite',
+        maxZoom: 20,
+        minZoom: 10
+      }),
+      osm: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+        maxZoom: 19,
+        minZoom: 10
+      })
+    };
+    state.baseLayers.google.addTo(state.map);
+
+    // Layer switcher events
+    document.querySelectorAll(".layer-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.layer;
+        if (!state.baseLayers[key]) return;
+        Object.values(state.baseLayers).forEach(l => state.map.removeLayer(l));
+        state.baseLayers[key].addTo(state.map);
+        document.querySelectorAll(".layer-btn").forEach(b => b.classList.toggle("active", b === btn));
+      });
+    });
 
     // Ensure map cleanly refreshes on container or window resize
     const mapEl = document.getElementById("map");
@@ -510,12 +534,24 @@
     const addWalkLine = (from, to, slopeInfo) => {
       const isSteep = slopeInfo?.level === "steep";
       const isDown = slopeInfo?.level === "downhill";
-      L.polyline([[from.lat, from.lng], [to.lat, to.lng]], {
-        color: isSteep ? "#ea580c" : isDown ? "#0284c7" : "#475569",
-        weight: isSteep ? 4.5 : 4,
+      const color = isSteep ? "#ea580c" : isDown ? "#0284c7" : "#475569";
+      const weight = isSteep ? 4.5 : 4;
+      const poly = L.polyline([[from.lat, from.lng], [to.lat, to.lng]], {
+        color,
+        weight,
         dashArray: "7 8",
         opacity: 0.92
       }).addTo(state.layers.route);
+
+      // Upgrade asynchronously to REAL street-level walking path via OSRM
+      if (window.HKWalking) {
+        const activeLayer = state.layers.route;
+        window.HKWalking.getWalkingRoute(from, to).then(walkData => {
+          if (walkData && walkData.coords?.length && activeLayer.hasLayer(poly)) {
+            poly.setLatLngs(walkData.coords);
+          }
+        });
+      }
     };
 
     const drawLeg = (leg, legIndex) => {
@@ -2120,6 +2156,7 @@
                   ? `<div style="margin-top:4px;"><span class="slope-tag ${journey.terrain.walkFromSlope.level}">${journey.terrain.walkFromSlope.icon} ${escapeHtml(journey.terrain.walkFromSlope.label)}</span></div>`
                   : ""
               }
+              <div id="walkStepsHost_end"></div>
             </div>
           </div>
         </div>`
@@ -2168,6 +2205,7 @@
                   ? `<div style="margin-top:4px;"><span class="slope-tag ${journey.terrain.walkToSlope.level}">${journey.terrain.walkToSlope.icon} ${escapeHtml(journey.terrain.walkToSlope.label)}</span></div>`
                   : ""
               }
+              <div id="walkStepsHost_start"></div>
             </div>
           </div>
         </div>
@@ -2206,6 +2244,29 @@
     });
 
     loadDetailEtas(journey, false);
+
+    // Load real street-level walking turn-by-turn steps into timeline
+    if (window.HKWalking) {
+      const bindWalkToggle = (hostId, prefix, walkData) => {
+        const host = document.getElementById(hostId);
+        if (!host || !walkData) return;
+        host.innerHTML = window.HKWalking.renderStepsHtml(walkData, prefix);
+        const btn = host.querySelector(`[data-toggle-walk="${prefix}"]`);
+        const box = host.querySelector(`#walkSteps_${prefix}`);
+        if (btn && box) {
+          btn.addEventListener("click", () => {
+            const hidden = box.classList.toggle("hidden");
+            btn.textContent = hidden
+              ? `▾ 展開步行細節（${walkData.steps.length} 步 · 約 ${walkData.distanceM} 米）`
+              : `▴ 收起步行細節`;
+          });
+        }
+      };
+
+      const legLast = journey.legs[journey.legs.length - 1];
+      window.HKWalking.getWalkingRoute(state.origin, leg0.boardStop).then(w => bindWalkToggle("walkStepsHost_start", "start", w));
+      window.HKWalking.getWalkingRoute(legLast.alightStop, state.dest).then(w => bindWalkToggle("walkStepsHost_end", "end", w));
+    }
   }
 
   async function loadDetailEtas(journey, force) {

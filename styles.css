@@ -214,11 +214,14 @@ button {
 .panel-body {
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding: 12px 14px 0;
-  gap: 10px;
+  display: block;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px 24px;
+}
+
+.panel-body > * {
+  margin-bottom: 10px;
 }
 
 /* Search Card */
@@ -606,12 +609,10 @@ button {
 .results-container,
 .detail-view,
 .nearby-list {
-  flex: 1;
-  overflow-y: auto;
-  padding-bottom: 18px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding-bottom: 18px;
 }
 
 /* Empty State */
@@ -2248,6 +2249,91 @@ button {
   font-size: 11.5px;
   padding: 7px 6px;
 }
+
+/* Google Maps / Satellite / OSM Layer Switcher */
+.map-layer-switcher {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+  box-shadow: var(--shadow-md);
+  z-index: 600;
+}
+
+.layer-btn {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 5px 10px;
+  border-radius: 999px;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+.layer-btn:hover {
+  color: var(--text);
+}
+
+.layer-btn.active {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 119, 230, 0.25);
+}
+
+/* Street-Level Walking Steps Box */
+.walk-steps-box {
+  margin-top: 7px;
+  padding: 7px 9px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.walk-step-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--text);
+  line-height: 1.35;
+}
+
+.walk-step-num {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #475569;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.walk-step-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.walk-step-dist {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
 
 
 
