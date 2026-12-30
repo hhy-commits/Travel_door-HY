@@ -24,7 +24,7 @@
     "minWalk": true | false | null,
     "avoidUphill": true | false | null,
     "arriveBy": "HH:MM" | "" | null,
-    "sortMode": "smart" | "mixed" | "mtr_walk" | "bus_walk" | "mtr" | "bus" | "ctb" | "minibus" | "walk" | "time" | "direct" | null
+    "sortMode": "smart" | "mixed" | "mtr" | "bus" | "ctb" | "minibus" | "walk" | "time" | "direct" | null
   }
 }
 

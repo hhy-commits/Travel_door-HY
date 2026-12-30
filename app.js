@@ -132,6 +132,7 @@
     presetUseOriginBtn: document.getElementById("presetUseOriginBtn"),
     presetUseDestBtn: document.getElementById("presetUseDestBtn"),
     presetUseGpsBtn: document.getElementById("presetUseGpsBtn"),
+    presetPickMapBtn: document.getElementById("presetPickMapBtn"),
     presetPlaceSearchInput: document.getElementById("presetPlaceSearchInput"),
     presetPlaceSuggestions: document.getElementById("presetPlaceSuggestions"),
     presetSelectedInfo: document.getElementById("presetSelectedInfo"),
@@ -648,7 +649,11 @@
     el.pickDestMapBtn.classList.toggle("picking", target === "dest");
     el.mapPickBanner.classList.remove("hidden");
     el.mapPickBannerText.textContent =
-      target === "origin" ? "📍 請喺地圖上點選【起點】位置" : "🎯 請喺地圖上點選【目的地】位置";
+      target === "origin"
+        ? "📍 請喺地圖上點選【起點】位置"
+        : target === "preset"
+          ? `📌 請喺地圖上點選常設地點位置`
+          : "🎯 請喺地圖上點選【目的地】位置";
     state.map.getContainer().style.cursor = "crosshair";
   }
 
@@ -672,6 +677,33 @@
       const target = state.pickingMode;
       stopMapPick();
       const label = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+
+      if (target === "preset") {
+        pendingPresetPlace = { name: `地圖點選 (${label})`, en: "", lat, lng };
+        el.presetPlaceSearchInput.value = pendingPresetPlace.name;
+        el.presetSelectedInfo.className = "modal-status";
+        el.presetSelectedInfo.textContent = `已從地圖點選：${lat.toFixed(4)}, ${lng.toFixed(4)}（正在查詢地址…）`;
+        el.presetModal.classList.remove("hidden");
+        // Reverse lookup street/building name
+        fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=17&accept-language=zh-HK,en`)
+          .then(r => (r.ok ? r.json() : null))
+          .then(data => {
+            const shortName =
+              data?.name ||
+              data?.address?.road ||
+              data?.address?.suburb ||
+              data?.address?.neighbourhood ||
+              data?.display_name?.split(",")[0];
+            if (shortName && pendingPresetPlace && pendingPresetPlace.lat === lat && pendingPresetPlace.lng === lng) {
+              pendingPresetPlace.name = shortName;
+              el.presetPlaceSearchInput.value = shortName;
+              el.presetSelectedInfo.textContent = `已從地圖點選：${shortName} (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+            }
+          })
+          .catch(() => {});
+        return;
+      }
+
       const place = { name: `地圖點選 (${label})`, en: "", lat, lng };
       setEndpoint(target, place);
       reverseLabelLookup(target, lat, lng);
@@ -1670,12 +1702,6 @@
     if (state.sortMode === "mixed") {
       list = list.filter(r => r.mode === "mixed");
       list.sort((a, b) => a.totalEstMin - b.totalEstMin || computeDynamicScore(a) - computeDynamicScore(b));
-    } else if (state.sortMode === "mtr_walk") {
-      list = list.filter(r => r.mode === "mtr");
-      list.sort((a, b) => a.totalEstMin - b.totalEstMin || a.totalWalkDist - b.totalWalkDist);
-    } else if (state.sortMode === "bus_walk") {
-      list = list.filter(r => r.mode === "bus" || r.mode === "ctb");
-      list.sort((a, b) => (a.totalEstMin + (a.isTourist ? 40 : 0)) - (b.totalEstMin + (b.isTourist ? 40 : 0)) || a.totalWalkDist - b.totalWalkDist);
     } else if (state.sortMode === "mtr") {
       list = list.filter(r => r.mode === "mtr");
       list.sort((a, b) => computeDynamicScore(a) - computeDynamicScore(b));
@@ -1984,16 +2010,9 @@
     const gmbCnt = sorted.filter(x => x.mode === "minibus").length;
     const mixCnt = sorted.filter(x => x.mode === "mixed").length;
 
-    const modeHint =
-      state.sortMode === "mtr_walk"
-        ? ` · 已篩選 <strong>港鐵加步行</strong>`
-        : state.sortMode === "bus_walk"
-          ? ` · 已篩選 <strong>巴士加步行</strong>`
-          : "";
-
     const headerHtml = `
       <div class="results-summary">
-        <span>共 <strong>${sorted.length}</strong> 方案${modeHint}（港鐵${mtrCnt}·九巴${busCnt}·混合${mixCnt}·城巴${ctbCnt}·小巴${gmbCnt}）</span>
+        <span>共 <strong>${sorted.length}</strong> 方案（港鐵${mtrCnt}·九巴${busCnt}·混合${mixCnt}·城巴${ctbCnt}·小巴${gmbCnt}）</span>
         <span>${formatDist(haversineMeters(state.origin.lat, state.origin.lng, state.dest.lat, state.dest.lng))}</span>
       </div>
     `;
@@ -2515,8 +2534,6 @@
     const wantAvoidUphill = /上斜|斜路|好斜|平路|少斜|減少上斜|唔好斜|坡|長者|老人家|膝頭|uphill|slope|hill|flat/i.test(text);
     const wantFast = /最快|快啲|趕時間|準時|唔好塞車|穩陣|fast|quick|urgent/i.test(text);
     const wantDirect = /直達|唔好轉車|唔想轉車|行李|direct|luggage/i.test(text);
-    const wantMtrWalk = /港鐵加步行|港鐵\+步行|地鐵加步行|mtr\s*\+?\s*walk/i.test(text);
-    const wantBusWalk = /巴士加步行|巴士\+步行|九巴加步行|bus\s*\+?\s*walk/i.test(text);
     const wantMtr = /港鐵|地鐵|mtr|train/i.test(text);
     const wantBus = /巴士|九巴|bus/i.test(text);
     const wantMixed = /混合|轉乘|拼合|組合|港鐵轉巴士|巴士轉港鐵|小巴轉港鐵|mix|combo/i.test(text);
@@ -2551,13 +2568,7 @@
       }
     }
 
-    if (wantMtrWalk) {
-      setActiveFilterPill("mtr_walk");
-      tags.push({ text: "🚇🚶 港鐵加步行", cls: "" });
-    } else if (wantBusWalk) {
-      setActiveFilterPill("bus_walk");
-      tags.push({ text: "🚌🚶 巴士加步行", cls: "" });
-    } else if (wantMixed) {
+    if (wantMixed) {
       setActiveFilterPill("mixed");
       tags.push({ text: "🔀 混合轉乘", cls: "" });
     } else if (wantMtr && !wantBus) {
@@ -3321,6 +3332,12 @@
         el.presetSelectedInfo.className = "modal-status";
         el.presetSelectedInfo.textContent = `已套用 GPS 座標：${lat.toFixed(4)}, ${lng.toFixed(4)}`;
       });
+    });
+
+    el.presetPickMapBtn?.addEventListener("click", () => {
+      el.presetModal.classList.add("hidden");
+      startMapPick("preset");
+      showToast("請直接點擊地圖上任何位置作為呢個常設地點！", 3000);
     });
 
     const doPresetSearch = debounce(async () => {
