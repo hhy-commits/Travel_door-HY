@@ -1460,29 +1460,65 @@
 
   // Curated popular HK Green Minibus (GMB) routes with live ETA link via data.etagmb.gov.hk
   const POPULAR_GMB = [
+    // Kowloon (九龍 KLN)
+    { region: "KLN", route: "2", orig: "黃埔", dest: "又一城", origLat: 22.3052, origLng: 114.1897, destLat: 22.3369, destLng: 114.1761, estMin: 22 },
     { region: "KLN", route: "6", orig: "黃埔", dest: "尖沙咀", origLat: 22.3052, origLng: 114.1897, destLat: 22.2979, destLng: 114.1722, estMin: 18 },
     { region: "KLN", route: "8", orig: "尖沙咀", dest: "何文田", origLat: 22.2979, origLng: 114.1722, destLat: 22.3130, destLng: 114.1800, estMin: 16 },
     { region: "KLN", route: "12S", orig: "大角咀", dest: "旺角", origLat: 22.3204, origLng: 114.1623, destLat: 22.3186, destLng: 114.1695, estMin: 10 },
+    { region: "KLN", route: "17M", orig: "太子", dest: "九龍醫院", origLat: 22.3245, origLng: 114.1683, destLat: 22.3238, destLng: 114.1818, estMin: 12 },
+    { region: "KLN", route: "19M", orig: "鑽石山", dest: "慈雲山", origLat: 22.3401, origLng: 114.2016, destLat: 22.3484, destLng: 114.2008, estMin: 10 },
+    { region: "KLN", route: "22A", orig: "觀塘", dest: "樂華邨", origLat: 22.3122, origLng: 114.2264, destLat: 22.3207, destLng: 114.2225, estMin: 10 },
     { region: "KLN", route: "26", orig: "土瓜灣", dest: "九龍站", origLat: 22.3170, origLng: 114.1873, destLat: 22.3049, destLng: 114.1615, estMin: 22 },
+    { region: "KLN", route: "27M", orig: "樂民新村", dest: "旺角", origLat: 22.3168, origLng: 114.1856, destLat: 22.3183, destLng: 114.1687, estMin: 15 },
+    { region: "KLN", route: "43M", orig: "大角咀", dest: "油麻地", origLat: 22.3204, origLng: 114.1623, destLat: 22.3132, destLng: 114.1707, estMin: 10 },
     { region: "KLN", route: "46", orig: "麗晶花園", dest: "維港灣", origLat: 22.3304, origLng: 114.2055, destLat: 22.3180, destLng: 114.1583, estMin: 25 },
+    { region: "KLN", route: "54", orig: "順天", dest: "樂富", origLat: 22.3249, origLng: 114.2262, destLat: 22.3381, destLng: 114.1872, estMin: 22 },
     { region: "KLN", route: "74", orig: "九龍站", dest: "旺角", origLat: 22.3049, origLng: 114.1615, destLat: 22.3183, destLng: 114.1687, estMin: 12 },
     { region: "KLN", route: "77M", orig: "九龍站", dest: "尖東", origLat: 22.3049, origLng: 114.1615, destLat: 22.2956, destLng: 114.1753, estMin: 12 },
     { region: "KLN", route: "78", orig: "維港灣", dest: "尖沙咀", origLat: 22.3180, origLng: 114.1583, destLat: 22.2979, destLng: 114.1722, estMin: 16 },
+    { region: "KLN", route: "80M", orig: "九龍塘", dest: "老龍坑", origLat: 22.3369, origLng: 114.1761, destLat: 22.3118, destLng: 114.1835, estMin: 14 },
+    { region: "KLN", route: "83A", orig: "彩福", dest: "坪石", origLat: 22.3292, origLng: 114.2152, destLat: 22.3350, destLng: 114.2089, estMin: 8 },
+    { region: "KLN", route: "88", orig: "啟德", dest: "黃大仙", origLat: 22.3304, origLng: 114.1984, destLat: 22.3418, destLng: 114.1939, estMin: 12 },
+
+    // Hong Kong Island (港島 HKI)
+    { region: "HKI", route: "1", orig: "中環", dest: "山頂", origLat: 22.2819, origLng: 114.1583, destLat: 22.2712, destLng: 114.1499, estMin: 20 },
+    { region: "HKI", route: "4A", orig: "香港仔", dest: "銅鑼灣", origLat: 22.2482, origLng: 114.1544, destLat: 22.2804, destLng: 114.1846, estMin: 22 },
     { region: "HKI", route: "4C", orig: "香港仔", dest: "銅鑼灣", origLat: 22.2482, origLng: 114.1544, destLat: 22.2804, destLng: 114.1846, estMin: 20 },
     { region: "HKI", route: "10", orig: "銅鑼灣", dest: "數碼港", origLat: 22.2804, origLng: 114.1846, destLat: 22.2610, destLng: 114.1300, estMin: 25 },
+    { region: "HKI", route: "22", orig: "中環", dest: "薄扶林花園", origLat: 22.2819, origLng: 114.1583, destLat: 22.2620, destLng: 114.1365, estMin: 20 },
     { region: "HKI", route: "25", orig: "銅鑼灣", dest: "寶馬山", origLat: 22.2804, origLng: 114.1846, destLat: 22.2882, destLng: 114.2000, estMin: 15 },
+    { region: "HKI", route: "31", orig: "銅鑼灣", dest: "田灣", origLat: 22.2804, origLng: 114.1846, destLat: 22.2494, destLng: 114.1489, estMin: 24 },
+    { region: "HKI", route: "39M", orig: "漁安苑", dest: "天后", origLat: 22.2439, origLng: 114.1584, destLat: 22.2827, destLng: 114.1917, estMin: 22 },
     { region: "HKI", route: "40", orig: "銅鑼灣", dest: "赤柱", origLat: 22.2804, origLng: 114.1846, destLat: 22.2186, destLng: 114.2128, estMin: 30 },
+    { region: "HKI", route: "47M", orig: "柴灣", dest: "小西灣", origLat: 22.2647, origLng: 114.2371, destLat: 22.2633, destLng: 114.2492, estMin: 9 },
+    { region: "HKI", route: "52", orig: "香港仔", dest: "赤柱", origLat: 22.2482, origLng: 114.1544, destLat: 22.2186, destLng: 114.2128, estMin: 26 },
+    { region: "HKI", route: "54", orig: "中環", dest: "瑪麗醫院", origLat: 22.2819, origLng: 114.1583, destLat: 22.2704, destLng: 114.1310, estMin: 18 },
     { region: "HKI", route: "55", orig: "中環", dest: "瑪麗醫院", origLat: 22.2845, origLng: 114.1590, destLat: 22.2704, destLng: 114.1310, estMin: 20 },
     { region: "HKI", route: "56", orig: "北角", dest: "羅便臣道", origLat: 22.2908, origLng: 114.2007, destLat: 22.2800, destLng: 114.1510, estMin: 25 },
+    { region: "HKI", route: "69", orig: "數碼港", dest: "鰂魚涌", origLat: 22.2610, origLng: 114.1300, destLat: 22.2879, destLng: 114.2096, estMin: 30 },
+
+    // New Territories (新界 NT)
+    { region: "NT", route: "1A", orig: "彩虹", dest: "西貢", origLat: 22.3350, origLng: 114.2089, destLat: 22.3826, destLng: 114.2738, estMin: 24 },
+    { region: "NT", route: "11", orig: "彩虹", dest: "科大", origLat: 22.3350, origLng: 114.2089, destLat: 22.3364, destLng: 114.2655, estMin: 18 },
+    { region: "NT", route: "11M", orig: "坑口", dest: "科大", origLat: 22.3157, origLng: 114.2644, destLat: 22.3364, destLng: 114.2655, estMin: 12 },
     { region: "NT", route: "20A", orig: "大埔墟", dest: "大埔超級城", origLat: 22.4446, origLng: 114.1704, destLat: 22.4519, destLng: 114.1695, estMin: 10 },
     { region: "NT", route: "28K", orig: "大埔墟", dest: "沙田", origLat: 22.4446, origLng: 114.1704, destLat: 22.3827, destLng: 114.1875, estMin: 28 },
     { region: "NT", route: "44", orig: "屯門市廣場", dest: "上水", origLat: 22.3929, origLng: 113.9768, destLat: 22.5011, destLng: 114.1280, estMin: 35 },
     { region: "NT", route: "65A", orig: "沙田", dest: "黃泥頭", origLat: 22.3827, origLng: 114.1875, destLat: 22.3790, destLng: 114.2140, estMin: 14 },
+    { region: "NT", route: "81K", orig: "新田圍", dest: "穗禾苑", origLat: 22.3712, origLng: 114.1877, destLat: 22.3991, destLng: 114.1955, estMin: 22 },
     { region: "NT", route: "89", orig: "荃灣", dest: "葵芳", origLat: 22.3736, origLng: 114.1178, destLat: 22.3570, destLng: 114.1279, estMin: 14 },
+    { region: "NT", route: "90A", orig: "葵涌醫院", dest: "美孚", origLat: 22.3413, origLng: 114.1322, destLat: 22.3377, destLng: 114.1376, estMin: 10 },
     { region: "NT", route: "95", orig: "荃灣", dest: "深井", origLat: 22.3736, origLng: 114.1178, destLat: 22.3670, destLng: 114.0600, estMin: 18 },
     { region: "NT", route: "101M", orig: "坑口", dest: "西貢", origLat: 22.3157, origLng: 114.2644, destLat: 22.3826, destLng: 114.2738, estMin: 22 },
+    { region: "NT", route: "102", orig: "坑口", dest: "新蒲崗", origLat: 22.3157, origLng: 114.2644, destLat: 22.3358, destLng: 114.1966, estMin: 25 },
     { region: "NT", route: "110", orig: "調景嶺", dest: "九龍城", origLat: 22.3042, origLng: 114.2525, destLat: 22.3282, destLng: 114.1890, estMin: 26 },
-    { region: "NT", route: "501S", orig: "觀塘", dest: "將軍澳", origLat: 22.3122, origLng: 114.2264, destLat: 22.3078, destLng: 114.2597, estMin: 18 }
+    { region: "NT", route: "301", orig: "荃灣", dest: "荃灣廣場", origLat: 22.3736, origLng: 114.1178, destLat: 22.3709, destLng: 114.1114, estMin: 8 },
+    { region: "NT", route: "313", orig: "荃灣", dest: "瑪嘉烈醫院", origLat: 22.3736, origLng: 114.1178, destLat: 22.3424, destLng: 114.1342, estMin: 16 },
+    { region: "NT", route: "407", orig: "長宏", dest: "瑪嘉烈醫院", origLat: 22.3602, origLng: 114.0983, destLat: 22.3424, destLng: 114.1342, estMin: 22 },
+    { region: "NT", route: "481", orig: "荃灣", dest: "火炭", origLat: 22.3736, origLng: 114.1178, destLat: 22.3952, destLng: 114.1983, estMin: 26 },
+    { region: "NT", route: "501S", orig: "觀塘", dest: "將軍澳", origLat: 22.3122, origLng: 114.2264, destLat: 22.3078, destLng: 114.2597, estMin: 18 },
+    { region: "NT", route: "601", orig: "元朗", dest: "北圍村", origLat: 22.4461, origLng: 114.0352, destLat: 22.4418, destLng: 114.0604, estMin: 14 },
+    { region: "NT", route: "803", orig: "利安", dest: "顯徑", origLat: 22.4267, origLng: 114.2421, destLat: 22.3645, destLng: 114.1707, estMin: 24 }
   ];
 
   async function loadGmbDirectory() {
@@ -2864,6 +2900,8 @@
   // Full HK Route Directory (Citybus CTB + Green Minibus GMB)
   // =========================================================
   let dirOperator = "all";
+  let dirGmbRegion = "ALL";
+  let gmbEnrichToken = 0;
 
   function renderDirectoryList() {
     if (!el.directoryList) return;
@@ -2915,7 +2953,7 @@
 
     // 3. Citybus (CTB) & Green Minibus (GMB)
     if (window.HKCTBGMB && (dirOperator === "all" || dirOperator === "ctb" || dirOperator === "gmb")) {
-      items.push(...window.HKCTBGMB.searchDirectory(el.dirSearchInput.value, dirOperator));
+      items.push(...window.HKCTBGMB.searchDirectory(el.dirSearchInput.value, dirOperator, dirGmbRegion));
     }
 
     // 4. Red Minibus (紅色小巴 RMB)
@@ -2960,6 +2998,36 @@
     el.directoryList.querySelectorAll(".dir-item-card").forEach(card => {
       card.addEventListener("click", () => openDirectoryRoute(items[Number(card.dataset.dirIdx)]));
     });
+
+    // Progressively enrich visible Green Minibus cards with real orig ⇄ dest from data.etagmb.gov.hk
+    if (window.HKCTBGMB && dirOperator === "gmb") {
+      const myToken = ++gmbEnrichToken;
+      const gmbCards = items
+        .map((it, idx) => ({ it, idx }))
+        .filter(x => x.it.type === "gmb" && x.it.title.includes("專線小巴 "))
+        .slice(0, 24);
+      (async () => {
+        const batchSize = 6;
+        for (let i = 0; i < gmbCards.length; i += batchSize) {
+          if (myToken !== gmbEnrichToken) return;
+          const slice = gmbCards.slice(i, i + batchSize);
+          await Promise.all(
+            slice.map(async ({ it, idx }) => {
+              const sum = await window.HKCTBGMB.fetchGmbSummary(it.raw.region, it.raw.route);
+              if (!sum || myToken !== gmbEnrichToken) return;
+              const card = el.directoryList.querySelector(`[data-dir-idx="${idx}"]`);
+              if (card && sum.orig_tc && sum.dest_tc) {
+                const tEl = card.querySelector(".dir-item-title");
+                const sEl = card.querySelector(".dir-item-sub");
+                const regionNames = { HKI: "港島", KLN: "九龍", NT: "新界" };
+                if (tEl) tEl.textContent = `${sum.orig_tc} ⇄ ${sum.dest_tc}`;
+                if (sEl) sEl.textContent = `${regionNames[it.raw.region]} (${it.raw.region})${sum.description_tc ? ` · ${sum.description_tc}` : ""} · 點擊載入車站及 ETA`;
+              }
+            })
+          );
+        }
+      })();
+    }
   }
 
   async function openDirectoryRoute(item) {
@@ -3163,6 +3231,16 @@
         el.directoryPanel.querySelectorAll("[data-dir]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         dirOperator = btn.dataset.dir;
+        document.getElementById("gmbRegionPills")?.classList.toggle("hidden", dirOperator !== "gmb");
+        renderDirectoryList();
+      });
+    });
+
+    document.querySelectorAll("[data-gmb-region]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-gmb-region]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        dirGmbRegion = btn.dataset.gmbRegion;
         renderDirectoryList();
       });
     });

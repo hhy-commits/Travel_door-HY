@@ -17,7 +17,8 @@
     gmbRoutes: { HKI: [], KLN: [], NT: [] }, // array of route code strings per region
     ctbStopCache: new Map(),    // stopId -> { id, name_tc, name_en, lat, lng }
     gmbStopCache: new Map(),    // stopId -> { id, name_tc, name_en, lat, lng }
-    gmbMetaCache: new Map()     // `${region}|${route}` -> route detail array
+    gmbMetaCache: new Map(),    // `${region}|${route}` -> route detail array
+    gmbSummaryCache: new Map()  // `${region}|${route}` -> { orig_tc, dest_tc, description_tc, route_id }
   };
 
   function openDB() {
@@ -126,8 +127,8 @@
     };
   }
 
-  // Search ALL Citybus & GMB routes by route code or destination text
-  function searchDirectory(query, operatorFilter = "all") {
+  // Search ALL Citybus & GMB routes by route code, region, or destination text
+  function searchDirectory(query, operatorFilter = "all", gmbRegion = "ALL") {
     const q = (query || "").trim().toLowerCase();
     const results = [];
 
@@ -155,24 +156,71 @@
 
     if (operatorFilter === "all" || operatorFilter === "gmb") {
       const regionNames = { HKI: "港島", KLN: "九龍", NT: "新界" };
-      for (const region of ["HKI", "KLN", "NT"]) {
+      const regions = gmbRegion && gmbRegion !== "ALL" ? [gmbRegion] : ["HKI", "KLN", "NT"];
+      const cap = operatorFilter === "gmb" ? 180 : 60;
+      for (const region of regions) {
         for (const code of state.gmbRoutes[region] || []) {
-          if (!q || code.toLowerCase().includes(q) || region.toLowerCase().includes(q) || regionNames[region].includes(q)) {
+          const sum = state.gmbSummaryCache.get(`${region}|${code}`);
+          const matchText =
+            !q ||
+            code.toLowerCase().includes(q) ||
+            region.toLowerCase().includes(q) ||
+            regionNames[region].includes(q) ||
+            (sum?.orig_tc || "").toLowerCase().includes(q) ||
+            (sum?.dest_tc || "").toLowerCase().includes(q) ||
+            (sum?.description_tc || "").toLowerCase().includes(q);
+          if (matchText) {
             results.push({
               type: "gmb",
               region,
               badge: code,
-              title: `${regionNames[region]}專線小巴 ${code}`,
-              sub: `區域：${region} · 點擊載入實時路線及車站`,
+              title: sum && sum.orig_tc && sum.dest_tc
+                ? `${sum.orig_tc} ⇄ ${sum.dest_tc}`
+                : `${regionNames[region]}專線小巴 ${code}`,
+              sub: sum
+                ? `${regionNames[region]} (${region})${sum.description_tc ? ` · ${sum.description_tc}` : ""} · 點擊載入車站及 ETA`
+                : `區域：${regionNames[region]} (${region}) · 點擊載入實時路線及車站`,
               raw: { region, route: code }
             });
-            if (results.length >= 90) break;
+            if (results.length >= cap && operatorFilter === "gmb") break;
           }
+          if (results.length >= 120 && operatorFilter === "all") break;
         }
       }
     }
 
-    return results.slice(0, 60);
+    return results.slice(0, operatorFilter === "gmb" ? 180 : 120);
+  }
+
+  // Lazy-fetch real GMB origin/destination metadata for a single route (cached!)
+  async function fetchGmbSummary(region, routeCode) {
+    const key = `${region}|${routeCode}`;
+    if (state.gmbSummaryCache.has(key)) return state.gmbSummaryCache.get(key);
+    try {
+      let meta = state.gmbMetaCache.get(key);
+      if (!meta) {
+        const res = await fetch(`${GMB_API}/route/${encodeURIComponent(region)}/${encodeURIComponent(routeCode)}`);
+        if (!res.ok) return null;
+        const json = await res.json();
+        meta = json?.data || [];
+        state.gmbMetaCache.set(key, meta);
+      }
+      const first = meta[0];
+      const dir = first?.directions?.[0];
+      if (!dir) return null;
+      const sum = {
+        route_id: first.route_id,
+        orig_tc: dir.orig_tc || "",
+        dest_tc: dir.dest_tc || "",
+        orig_en: dir.orig_en || "",
+        dest_en: dir.dest_en || "",
+        description_tc: first.description_tc || ""
+      };
+      state.gmbSummaryCache.set(key, sum);
+      return sum;
+    } catch {
+      return null;
+    }
   }
 
   // Fetch Citybus stop detail with cache
@@ -355,6 +403,7 @@
     init,
     getSummary,
     searchDirectory,
+    fetchGmbSummary,
     loadCtbRouteStops,
     fetchCtbEta,
     loadGmbRouteDetail,

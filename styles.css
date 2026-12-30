@@ -1956,6 +1956,25 @@ button {
   gap: 5px;
 }
 
+.dir-region-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.dir-region-pills .filter-pill {
+  font-size: 11px;
+  padding: 4px 9px;
+}
+
+.dir-region-pills .filter-pill.active {
+  background: #00843d;
+  border-color: #00843d;
+  color: #fff;
+}
+
 .dir-stats {
   font-size: 11px;
   font-weight: 600;
