@@ -50,7 +50,7 @@
     origin: null,             // { name, en, lat, lng }
     dest: null,               // { name, en, lat, lng }
     pickingMode: null,        // null | "origin" | "dest"
-    sortMode: "smart",        // "smart" | "mtr" | "bus" | "minibus" | "walk" | "time" | "direct"
+    sortMode: "time",         // "time" | "smart" | "mixed" | "mtr" | "bus" | "ctb" | "minibus" | "walk" | "direct"
 
     prefs: {
       wheelchair: false,
@@ -1005,7 +1005,281 @@
       }
     }
 
+    // --- 6. MIXED-MODE COMBINATIONS (Bus ↔ MTR, GMB ↔ MTR) ---
+    if (window.HKMTR) {
+      const mixedOptions = computeMixedRoutes(origin, dest, startStops, destStops);
+      results = results.concat(mixedOptions);
+    }
+
     return results;
+  }
+
+  // Combine KMB/LWB Bus or Green Minibus (GMB) with MTR to find faster mixed-mode options
+  function computeMixedRoutes(origin, dest, startStops, destStops) {
+    const out = [];
+    const seenSig = new Set();
+    const pushUnique = (item, sig) => {
+      if (seenSig.has(sig)) return;
+      seenSig.add(sig);
+      out.push(item);
+    };
+
+    const destMtrStas = window.HKMTR.findNearestStations(dest.lat, dest.lng, 1600, 1);
+    const origMtrStas = window.HKMTR.findNearestStations(origin.lat, origin.lng, 1600, 1);
+
+    // 6A. BUS → MTR (ride a short bus hop to nearest MTR station, then fast MTR to dest)
+    if (destMtrStas.length) {
+      const busToMtrCandidates = [];
+      const checkedKeys = new Set();
+
+      for (const sEntry of startStops.slice(0, 8)) {
+        const refs = state.stopToRoutes.get(sEntry.stop.id) || [];
+        for (const rRef of refs) {
+          if (checkedKeys.has(rRef.key)) continue;
+          const rInfo = state.routesMap.get(rRef.key);
+          if (!rInfo || isTouristRoute(rInfo)) continue;
+          checkedKeys.add(rRef.key);
+
+          const seq = state.routeStopsMap.get(rRef.key);
+          if (!seq) continue;
+          const boardIdx = seq.findIndex(x => x.stopId === sEntry.stop.id);
+          if (boardIdx === -1) continue;
+
+          const maxIdx = Math.min(seq.length, boardIdx + 8);
+          for (let i = boardIdx + 1; i < maxIdx; i++) {
+            const midStop = state.stopsMap.get(seq[i].stopId);
+            if (!midStop) continue;
+            const nearMtr = window.HKMTR.findNearestStations(midStop.lat, midStop.lng, 280, 1);
+            if (!nearMtr.length) continue;
+            const mtrSta = nearMtr[0];
+            if (mtrSta.code === destMtrStas[0].code) continue;
+
+            const mtrRoutes = window.HKMTR.computeMtrRoutes(
+              { lat: mtrSta.lat, lng: mtrSta.lng },
+              dest
+            );
+            if (!mtrRoutes.length) continue;
+            const mtrBest = mtrRoutes[0];
+
+            const numBusStops = i - boardIdx;
+            const busMin = Math.max(3, Math.round(numBusStops * 2.0 + 1));
+            const transferWalk = Math.round(mtrSta.dist);
+            const transferMin = Math.max(2, walkMinutes(transferWalk) + 2);
+            const mtrRideMin = mtrBest.legs.reduce((sum, l) => sum + l.busEstMin, 0) + (mtrBest.legs.length - 1) * 3;
+            const totalEstMin = walkMinutes(sEntry.dist) + busMin + transferMin + mtrRideMin + walkMinutes(mtrBest.walkFromDist);
+            const totalWalkDist = Math.round(sEntry.dist + transferWalk + mtrBest.walkFromDist);
+
+            const busStopsSlice = seq.slice(boardIdx, i + 1).map(x => state.stopsMap.get(x.stopId));
+            const busLeg = {
+              routeInfo: rInfo,
+              boardStop: sEntry.stop,
+              alightStop: midStop,
+              stops: busStopsSlice,
+              numStops: numBusStops,
+              busEstMin: busMin
+            };
+
+            const sig = `BM|${rInfo.route}|${mtrSta.code}|${mtrBest.legs[mtrBest.legs.length - 1].alightStop.code}`;
+            busToMtrCandidates.push({
+              sig,
+              item: {
+                id: `MIX|${sig}`,
+                mode: "mixed",
+                comboLabel: "巴士 + 港鐵",
+                type: "transfer",
+                wheelchairOk: true,
+                wheelchairNote: "低地台巴士 + 港鐵無障礙升降機（請預留轉乘時間）",
+                legs: [busLeg, ...mtrBest.legs],
+                walkToDist: Math.round(sEntry.dist),
+                walkFromDist: mtrBest.walkFromDist,
+                transferWalkDist: transferWalk,
+                totalWalkDist,
+                totalStops: numBusStops + mtrBest.totalStops,
+                totalEstMin,
+                smartScore: totalEstMin * 10 + (totalWalkDist / 50) * 3.2 + 25
+              }
+            });
+            break; // only take first MTR station along this bus route
+          }
+        }
+      }
+
+      busToMtrCandidates
+        .sort((a, b) => a.item.totalEstMin - b.item.totalEstMin || a.item.totalWalkDist - b.item.totalWalkDist)
+        .slice(0, 3)
+        .forEach(c => pushUnique(c.item, c.sig));
+    }
+
+    // 6B. MTR → BUS (ride fast MTR to an interchange station near dest, then short bus ride)
+    if (origMtrStas.length) {
+      const mtrToBusCandidates = [];
+      const checkedKeys = new Set();
+
+      for (const dEntry of destStops.slice(0, 8)) {
+        const refs = state.stopToRoutes.get(dEntry.stop.id) || [];
+        for (const rRef of refs) {
+          if (checkedKeys.has(rRef.key)) continue;
+          const rInfo = state.routesMap.get(rRef.key);
+          if (!rInfo || isTouristRoute(rInfo)) continue;
+          checkedKeys.add(rRef.key);
+
+          const seq = state.routeStopsMap.get(rRef.key);
+          if (!seq) continue;
+          const alightIdx = seq.findIndex(x => x.stopId === dEntry.stop.id);
+          if (alightIdx <= 0) continue;
+
+          const minIdx = Math.max(0, alightIdx - 8);
+          for (let i = alightIdx - 1; i >= minIdx; i--) {
+            const midStop = state.stopsMap.get(seq[i].stopId);
+            if (!midStop) continue;
+            const nearMtr = window.HKMTR.findNearestStations(midStop.lat, midStop.lng, 280, 1);
+            if (!nearMtr.length) continue;
+            const mtrSta = nearMtr[0];
+            if (mtrSta.code === origMtrStas[0].code) continue;
+
+            const mtrRoutes = window.HKMTR.computeMtrRoutes(
+              origin,
+              { lat: mtrSta.lat, lng: mtrSta.lng }
+            );
+            if (!mtrRoutes.length) continue;
+            const mtrBest = mtrRoutes[0];
+
+            const numBusStops = alightIdx - i;
+            const busMin = Math.max(3, Math.round(numBusStops * 2.0 + 1));
+            const transferWalk = Math.round(mtrSta.dist);
+            const transferMin = Math.max(2, walkMinutes(transferWalk) + 3);
+            const mtrRideMin = mtrBest.legs.reduce((sum, l) => sum + l.busEstMin, 0) + (mtrBest.legs.length - 1) * 3;
+            const totalEstMin = walkMinutes(mtrBest.walkToDist) + mtrRideMin + transferMin + busMin + walkMinutes(dEntry.dist);
+            const totalWalkDist = Math.round(mtrBest.walkToDist + transferWalk + dEntry.dist);
+
+            const busStopsSlice = seq.slice(i, alightIdx + 1).map(x => state.stopsMap.get(x.stopId));
+            const busLeg = {
+              routeInfo: rInfo,
+              boardStop: midStop,
+              alightStop: dEntry.stop,
+              stops: busStopsSlice,
+              numStops: numBusStops,
+              busEstMin: busMin
+            };
+
+            const sig = `MB|${mtrSta.code}|${rInfo.route}|${dEntry.stop.id}`;
+            mtrToBusCandidates.push({
+              sig,
+              item: {
+                id: `MIX|${sig}`,
+                mode: "mixed",
+                comboLabel: "港鐵 + 巴士",
+                type: "transfer",
+                wheelchairOk: true,
+                wheelchairNote: "港鐵無障礙升降機 + 低地台巴士（請預留轉乘時間）",
+                legs: [...mtrBest.legs, busLeg],
+                walkToDist: mtrBest.walkToDist,
+                walkFromDist: Math.round(dEntry.dist),
+                transferWalkDist: transferWalk,
+                totalWalkDist,
+                totalStops: mtrBest.totalStops + numBusStops,
+                totalEstMin,
+                smartScore: totalEstMin * 10 + (totalWalkDist / 50) * 3.2 + 25
+              }
+            });
+            break;
+          }
+        }
+      }
+
+      mtrToBusCandidates
+        .sort((a, b) => a.item.totalEstMin - b.item.totalEstMin || a.item.totalWalkDist - b.item.totalWalkDist)
+        .slice(0, 3)
+        .forEach(c => pushUnique(c.item, c.sig));
+    }
+
+    // 6C. GMB ↔ MTR quick combos (for popular minibus feeders to MTR stations)
+    for (const g of POPULAR_GMB) {
+      const dOrigToG1 = haversineMeters(origin.lat, origin.lng, g.origLat, g.origLng);
+      const dOrigToG2 = haversineMeters(origin.lat, origin.lng, g.destLat, g.destLng);
+      if (dOrigToG1 <= 750 && destMtrStas.length) {
+        const nearMtr = window.HKMTR.findNearestStations(g.destLat, g.destLng, 400, 1);
+        if (nearMtr.length && nearMtr[0].code !== destMtrStas[0].code) {
+          const mtrBest = window.HKMTR.computeMtrRoutes({ lat: nearMtr[0].lat, lng: nearMtr[0].lng }, dest)[0];
+          if (mtrBest) {
+            const gmbLeg = {
+              routeInfo: { route: g.route, region: g.region, dest_tc: g.dest, isGmb: true },
+              boardStop: { id: `GMB_${g.route}_O`, name_tc: `${g.orig}小巴站`, name_en: g.orig, lat: g.origLat, lng: g.origLng },
+              alightStop: { id: `GMB_${g.route}_D`, name_tc: `${g.dest}小巴站`, name_en: g.dest, lat: g.destLat, lng: g.destLng },
+              stops: [
+                { id: `GMB_${g.route}_O`, name_tc: g.orig, lat: g.origLat, lng: g.origLng },
+                { id: `GMB_${g.route}_D`, name_tc: g.dest, lat: g.destLat, lng: g.destLng }
+              ],
+              numStops: Math.max(4, Math.round(g.estMin / 2.2)),
+              busEstMin: g.estMin
+            };
+            const mtrRideMin = mtrBest.legs.reduce((sum, l) => sum + l.busEstMin, 0);
+            const totalEstMin = walkMinutes(dOrigToG1) + g.estMin + 3 + mtrRideMin + walkMinutes(mtrBest.walkFromDist);
+            const totalWalkDist = Math.round(dOrigToG1 + nearMtr[0].dist + mtrBest.walkFromDist);
+            const sig = `GM|${g.route}|${nearMtr[0].code}`;
+            pushUnique({
+              id: `MIX|${sig}`,
+              mode: "mixed",
+              comboLabel: "小巴 + 港鐵",
+              type: "transfer",
+              wheelchairOk: false,
+              wheelchairNote: "小巴段一般並非低地台，輪椅用戶建議只選港鐵或巴士",
+              legs: [gmbLeg, ...mtrBest.legs],
+              walkToDist: Math.round(dOrigToG1),
+              walkFromDist: mtrBest.walkFromDist,
+              transferWalkDist: Math.round(nearMtr[0].dist),
+              totalWalkDist,
+              totalStops: gmbLeg.numStops + mtrBest.totalStops,
+              totalEstMin,
+              smartScore: totalEstMin * 10 + (totalWalkDist / 50) * 3.2 + 35
+            }, sig);
+          }
+        }
+      }
+      if (dOrigToG2 <= 750 && destMtrStas.length) {
+        const nearMtr = window.HKMTR.findNearestStations(g.origLat, g.origLng, 400, 1);
+        if (nearMtr.length && nearMtr[0].code !== destMtrStas[0].code) {
+          const mtrBest = window.HKMTR.computeMtrRoutes({ lat: nearMtr[0].lat, lng: nearMtr[0].lng }, dest)[0];
+          if (mtrBest) {
+            const gmbLeg = {
+              routeInfo: { route: g.route, region: g.region, dest_tc: g.orig, isGmb: true },
+              boardStop: { id: `GMB_${g.route}_D`, name_tc: `${g.dest}小巴站`, name_en: g.dest, lat: g.destLat, lng: g.destLng },
+              alightStop: { id: `GMB_${g.route}_O`, name_tc: `${g.orig}小巴站`, name_en: g.orig, lat: g.origLat, lng: g.origLng },
+              stops: [
+                { id: `GMB_${g.route}_D`, name_tc: g.dest, lat: g.destLat, lng: g.destLng },
+                { id: `GMB_${g.route}_O`, name_tc: g.orig, lat: g.origLat, lng: g.origLng }
+              ],
+              numStops: Math.max(4, Math.round(g.estMin / 2.2)),
+              busEstMin: g.estMin
+            };
+            const mtrRideMin = mtrBest.legs.reduce((sum, l) => sum + l.busEstMin, 0);
+            const totalEstMin = walkMinutes(dOrigToG2) + g.estMin + 3 + mtrRideMin + walkMinutes(mtrBest.walkFromDist);
+            const totalWalkDist = Math.round(dOrigToG2 + nearMtr[0].dist + mtrBest.walkFromDist);
+            const sig = `GM|${g.route}|${nearMtr[0].code}`;
+            pushUnique({
+              id: `MIX|${sig}`,
+              mode: "mixed",
+              comboLabel: "小巴 + 港鐵",
+              type: "transfer",
+              wheelchairOk: false,
+              wheelchairNote: "小巴段一般並非低地台，輪椅用戶建議只選港鐵或巴士",
+              legs: [gmbLeg, ...mtrBest.legs],
+              walkToDist: Math.round(dOrigToG2),
+              walkFromDist: mtrBest.walkFromDist,
+              transferWalkDist: Math.round(nearMtr[0].dist),
+              totalWalkDist,
+              totalStops: gmbLeg.numStops + mtrBest.totalStops,
+              totalEstMin,
+              smartScore: totalEstMin * 10 + (totalWalkDist / 50) * 3.2 + 35
+            }, sig);
+          }
+        }
+      }
+    }
+
+    return out
+      .sort((a, b) => a.totalEstMin - b.totalEstMin || a.totalWalkDist - b.totalWalkDist)
+      .slice(0, 6);
   }
 
   // Curated popular HK Green Minibus (GMB) routes with live ETA link via data.etagmb.gov.hk
@@ -1265,7 +1539,10 @@
       list = list.filter(r => r.wheelchairOk);
     }
 
-    if (state.sortMode === "mtr") {
+    if (state.sortMode === "mixed") {
+      list = list.filter(r => r.mode === "mixed");
+      list.sort((a, b) => a.totalEstMin - b.totalEstMin || computeDynamicScore(a) - computeDynamicScore(b));
+    } else if (state.sortMode === "mtr") {
       list = list.filter(r => r.mode === "mtr");
       list.sort((a, b) => computeDynamicScore(a) - computeDynamicScore(b));
     } else if (state.sortMode === "bus") {
@@ -1451,7 +1728,7 @@
         if (!container) return;
         const leg = r.legs[0];
 
-        if (r.mode === "mtr" && window.HKMTR) {
+        if (leg.routeInfo.isMtr && window.HKMTR) {
           const items = await window.HKMTR.fetchMtrEta(leg.routeInfo.shortCode, leg.boardStop.code);
           container.innerHTML = items.length
             ? renderEtaChipsHtml(items)
@@ -1459,12 +1736,12 @@
           return;
         }
 
-        if (r.mode === "minibus") {
+        if (leg.routeInfo.isGmb) {
           container.innerHTML = `<span class="eta-chip">專線小巴 ${escapeHtml(leg.routeInfo.region)}</span>`;
           return;
         }
 
-        if (r.mode === "ctb") {
+        if (leg.routeInfo.isCtb) {
           container.innerHTML = `<span class="eta-chip">城巴 · 點擊載入車站</span>`;
           return;
         }
@@ -1516,35 +1793,40 @@
     const busCnt = sorted.filter(x => x.mode === "bus").length;
     const ctbCnt = sorted.filter(x => x.mode === "ctb").length;
     const gmbCnt = sorted.filter(x => x.mode === "minibus").length;
+    const mixCnt = sorted.filter(x => x.mode === "mixed").length;
 
     const headerHtml = `
       <div class="results-summary">
-        <span>共 <strong>${sorted.length}</strong> 方案（港鐵${mtrCnt}·九巴${busCnt}·城巴${ctbCnt}·小巴${gmbCnt}）</span>
+        <span>共 <strong>${sorted.length}</strong> 方案（港鐵${mtrCnt}·九巴${busCnt}·混合${mixCnt}·城巴${ctbCnt}·小巴${gmbCnt}）</span>
         <span>${formatDist(haversineMeters(state.origin.lat, state.origin.lng, state.dest.lat, state.dest.lng))}</span>
       </div>
     `;
 
     const cardsHtml = sorted
-      .slice(0, 20)
+      .slice(0, 24)
       .map((r, idx) => {
         const isRec = idx === 0;
         const badges = r.legs.map(getLegBadgeHtml).join(`<span class="transfer-arrow">→</span>`);
 
         const leg0 = r.legs[0];
-        const modeLabel = r.mode === "mtr"
-          ? `<span class="mode-label-pill mtr">港鐵</span>`
-          : r.mode === "ctb"
-            ? `<span class="mode-label-pill ctb">城巴</span>`
-            : r.mode === "minibus"
-              ? `<span class="mode-label-pill gmb">小巴</span>`
-              : `<span class="mode-label-pill bus">九巴</span>`;
+        const modeLabel = r.mode === "mixed"
+          ? `<span class="mode-label-pill mixed">🔀 ${escapeHtml(r.comboLabel || "混合")}</span>`
+          : r.mode === "mtr"
+            ? `<span class="mode-label-pill mtr">港鐵</span>`
+            : r.mode === "ctb"
+              ? `<span class="mode-label-pill ctb">城巴</span>`
+              : r.mode === "minibus"
+                ? `<span class="mode-label-pill gmb">小巴</span>`
+                : `<span class="mode-label-pill bus">九巴</span>`;
 
         const dirText =
-          r.mode === "mtr"
+          r.mode === "mixed"
             ? `${leg0.boardStop.name_tc} → ${r.legs[r.legs.length - 1].alightStop.name_tc}`
-            : r.type === "direct"
-              ? `往 ${leg0.routeInfo.dest_tc}`
-              : `轉乘：${leg0.routeInfo.route} 轉 ${r.legs[1].routeInfo.route}（喺 ${leg0.alightStop.name_tc}）`;
+            : r.mode === "mtr"
+              ? `${leg0.boardStop.name_tc} → ${r.legs[r.legs.length - 1].alightStop.name_tc}`
+              : r.type === "direct"
+                ? `往 ${leg0.routeInfo.dest_tc}`
+                : `轉乘：${leg0.routeInfo.route} 轉 ${r.legs[1].routeInfo.route}（喺 ${leg0.alightStop.name_tc}）`;
 
         const stopsBrief =
           r.type === "direct"
@@ -2014,6 +2296,7 @@
     const wantDirect = /直達|唔好轉車|唔想轉車|行李|direct|luggage/i.test(text);
     const wantMtr = /港鐵|地鐵|mtr|train/i.test(text);
     const wantBus = /巴士|九巴|bus/i.test(text);
+    const wantMixed = /混合|轉乘|拼合|組合|港鐵轉巴士|巴士轉港鐵|小巴轉港鐵|mix|combo/i.test(text);
     const wantMinibus = /小巴|minibus|gmb/i.test(text);
     const parsedTime = parseArrivalTimeFromText(text);
 
@@ -2045,7 +2328,10 @@
       }
     }
 
-    if (wantMtr && !wantBus) {
+    if (wantMixed) {
+      setActiveFilterPill("mixed");
+      tags.push({ text: "🔀 混合轉乘", cls: "" });
+    } else if (wantMtr && !wantBus) {
       setActiveFilterPill("mtr");
       tags.push({ text: "🚇 優先港鐵", cls: "" });
     } else if (wantBus && !wantMtr) {
@@ -2056,14 +2342,14 @@
       tags.push({ text: "🚐 優先小巴", cls: "" });
     } else if (wantFast) {
       setActiveFilterPill("time");
-      tags.push({ text: "⚡ 優先最快", cls: "amber" });
+      tags.push({ text: "⚡ 最快到達", cls: "amber" });
     } else if (wantMinWalk) {
       setActiveFilterPill("walk");
     } else if (wantDirect) {
       setActiveFilterPill("direct");
       tags.push({ text: "🎯 優先直達", cls: "" });
     } else {
-      setActiveFilterPill("smart");
+      setActiveFilterPill("time");
     }
 
     syncPrefUi();
@@ -2094,9 +2380,42 @@
     }
 
     const best = sorted[0];
-    const modeName = best.mode === "mtr" ? "港鐵" : best.mode === "minibus" ? "綠色專線小巴" : "九巴/龍運巴士";
+    const modeName = best.mode === "mixed"
+      ? `混合轉乘（${best.comboLabel || "跨模式"}）`
+      : best.mode === "mtr"
+        ? "港鐵"
+        : best.mode === "minibus"
+          ? "綠色專線小巴"
+          : best.mode === "ctb"
+            ? "城巴"
+            : "九巴/龍運巴士";
     const routeName = best.legs.map(l => l.routeInfo.route).join(" 轉 ");
     const arriveInfo = formatArriveByInfo(best);
+
+    // Side-by-side fastest option per category
+    const fastestOf = (mode) =>
+      state.results
+        .filter(x => x.mode === mode && (!state.prefs.wheelchair || x.wheelchairOk))
+        .sort((a, b) => a.totalEstMin - b.totalEstMin)[0];
+    const fMtr = fastestOf("mtr");
+    const fBus = fastestOf("bus");
+    const fMix = fastestOf("mixed");
+    const fGmb = fastestOf("minibus");
+    const compareItems = [
+      fMtr ? { label: "🚇 只搭港鐵", min: fMtr.totalEstMin, mode: "mtr" } : null,
+      fBus ? { label: "🚌 只搭九巴", min: fBus.totalEstMin, mode: "bus" } : null,
+      fMix ? { label: "🔀 混合轉乘", min: fMix.totalEstMin, mode: "mixed" } : null,
+      fGmb ? { label: "🚐 專線小巴", min: fGmb.totalEstMin, mode: "minibus" } : null
+    ].filter(Boolean);
+    const minAll = compareItems.length ? Math.min(...compareItems.map(x => x.min)) : null;
+    const compareGridHtml = compareItems.length
+      ? `<div class="mode-compare-grid">${compareItems
+          .map(
+            c =>
+              `<div class="mode-compare-chip ${c.min === minAll ? "winner" : ""}"><span>${c.label}</span><span>約 ${c.min} 分</span></div>`
+          )
+          .join("")}</div>`
+      : "";
 
     let advice = `綜合比較後，最推薦乘搭 <strong>${modeName} ${escapeHtml(routeName)}</strong>，預計全程約 <strong>${best.totalEstMin} 分鐘</strong>，總步行約 <strong>${formatDist(best.totalWalkDist)}</strong>。`;
 
@@ -2125,10 +2444,11 @@
     el.advisorBubble.classList.remove("hidden");
     el.advisorBubble.innerHTML = `
       <div class="advisor-header">
-        <span class="advisor-title">🚪 隨意門助手 · 智能建議</span>
+        <span class="advisor-title">🚪 隨意門助手 · 最快混合比較</span>
         <button class="advisor-close" id="closeAdvisorBtn">×</button>
       </div>
       <div>${advice}</div>
+      ${compareGridHtml}
       ${tags.length ? `<div class="advisor-tags">${tags.map(t => `<span class="advisor-tag ${t.cls}">${escapeHtml(t.text)}</span>`).join("")}</div>` : ""}
     `;
     document.getElementById("closeAdvisorBtn")?.addEventListener("click", () => el.advisorBubble.classList.add("hidden"));

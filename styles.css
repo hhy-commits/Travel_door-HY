@@ -1886,6 +1886,38 @@ button {
   color: #854d0e;
 }
 
+.mode-label-pill.mixed {
+  background: linear-gradient(135deg, #e0e7ff 0%, #fce7f3 100%);
+  color: #4338ca;
+}
+
+.mode-compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+  margin-top: 7px;
+}
+
+.mode-compare-chip {
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 5px 7px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.mode-compare-chip.winner {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
 .bus-badge.ctb {
   background: #f5b700;
   color: #1f2937;

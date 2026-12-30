@@ -153,11 +153,11 @@
             <button class="ask-submit-btn" id="askBtn">問助手</button>
           </div>
           <div class="ask-chips">
+            <button class="ask-chip" data-ask="點搭最快到達？比較港鐵、巴士同混合轉乘">⚡ 最快混合比較</button>
             <button class="ask-chip" data-ask="減少上斜路，邊個車站最平路易行？">⛰️ 少上斜</button>
             <button class="ask-chip" data-ask="唔想行太遠，最近步行點去？">🚶 少行啲</button>
             <button class="ask-chip" data-ask="方便輪椅上落，有冇無障礙選擇？">♿ 輪椅友善</button>
             <button class="ask-chip" data-ask="要半個鐘後到達，搭邊種最穩陣？">⏰ 半個鐘後到</button>
-            <button class="ask-chip" data-ask="港鐵定巴士快啲？">⚡ 港鐵定巴士</button>
           </div>
         </div>
 
@@ -172,13 +172,14 @@
 
         <!-- Sort / Filter Bar (shown when results exist) -->
         <div class="filter-bar hidden" id="filterBar">
-          <button class="filter-pill active" data-sort="smart">✨ 最推薦</button>
-          <button class="filter-pill" data-sort="mtr">🚇 港鐵</button>
-          <button class="filter-pill" data-sort="bus">🚌 九巴</button>
+          <button class="filter-pill active" data-sort="time">⚡ 最快到達</button>
+          <button class="filter-pill" data-sort="smart">✨ 最推薦</button>
+          <button class="filter-pill" data-sort="mixed">🔀 混合轉乘</button>
+          <button class="filter-pill" data-sort="mtr">🚇 只搭港鐵</button>
+          <button class="filter-pill" data-sort="bus">🚌 只搭九巴</button>
           <button class="filter-pill" data-sort="ctb">🟡 城巴</button>
           <button class="filter-pill" data-sort="minibus">🚐 小巴</button>
           <button class="filter-pill" data-sort="walk">🚶 行最少</button>
-          <button class="filter-pill" data-sort="time">⚡ 最快</button>
           <button class="filter-pill" data-sort="direct">🎯 直達</button>
         </div>
 
