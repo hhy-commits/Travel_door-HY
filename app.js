@@ -547,11 +547,25 @@
         opacity: 0.92
       }).addTo(state.layers.route);
 
-      // Upgrade asynchronously to REAL street-level walking path via OSRM
+      // Upgrade asynchronously to REAL OSM routed-foot pedestrian path + slope-colored elevation segments!
       if (window.HKWalking) {
         const activeLayer = state.layers.route;
         window.HKWalking.getWalkingRoute(from, to).then(walkData => {
-          if (walkData && walkData.coords?.length && activeLayer.hasLayer(poly)) {
+          if (!walkData || !activeLayer.hasLayer(poly)) return;
+          if (walkData.profile?.segments?.length >= 2 && walkData.isRealFoot) {
+            // Draw the real full pedestrian line in base dashed style, then overlay steep/downhill color segments
+            poly.setLatLngs(walkData.coords);
+            for (const seg of walkData.profile.segments) {
+              if (seg.level !== "flat") {
+                L.polyline(seg.coords, {
+                  color: seg.color,
+                  weight: seg.level === "steep" ? 5 : 4.5,
+                  dashArray: "5 7",
+                  opacity: 0.95
+                }).addTo(activeLayer);
+              }
+            }
+          } else if (walkData.coords?.length) {
             poly.setLatLngs(walkData.coords);
           }
         });
@@ -2409,9 +2423,10 @@
         if (btn && box) {
           btn.addEventListener("click", () => {
             const hidden = box.classList.toggle("hidden");
-            btn.textContent = hidden
-              ? `▾ 展開步行細節（${walkData.isDirectEstimate ? "直線步行估算" : `${walkData.steps.length} 步`} · 約 ${walkData.distanceM} 米）`
-              : `▴ 收起步行細節`;
+            const lbl = walkData.isRealFoot
+              ? `▾ 展開步行細節（真實行人路 ${walkData.steps.length} 步 · ${walkData.distanceM} 米 · 約 ${walkData.durationMin} 分鐘）`
+              : `▾ 展開步行細節（估算 · 約 ${walkData.distanceM} 米）`;
+            btn.textContent = hidden ? lbl : `▴ 收起步行細節`;
           });
         }
       };
