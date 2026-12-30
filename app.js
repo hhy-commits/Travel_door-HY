@@ -3299,8 +3299,19 @@
 
   function bindPresetEvents() {
     el.closePresetModalBtn?.addEventListener("click", () => el.presetModal.classList.add("hidden"));
+
+    // Guard against iPhone/iPad ghost-click closing the modal when tapping inside or on dropdown items
+    let presetBackdropDown = false;
+    const presetCard = el.presetModal?.querySelector(".modal-card");
+    presetCard?.addEventListener("click", (e) => e.stopPropagation());
+    el.presetModal?.addEventListener("pointerdown", (e) => {
+      presetBackdropDown = e.target === el.presetModal;
+    });
     el.presetModal?.addEventListener("click", (e) => {
-      if (e.target === el.presetModal) el.presetModal.classList.add("hidden");
+      if (presetBackdropDown && e.target === el.presetModal) {
+        el.presetModal.classList.add("hidden");
+      }
+      presetBackdropDown = false;
     });
 
     el.presetUseOriginBtn?.addEventListener("click", () => {
@@ -3355,38 +3366,36 @@
       el.presetPlaceSuggestions.innerHTML = hits
         .map(
           (item, i) => `
-        <div class="suggestion-item" data-psidx="${i}">
+        <button type="button" class="suggestion-item" data-psidx="${i}">
           <span class="suggestion-icon">📍</span>
           <div class="suggestion-main">
             <div class="suggestion-title">${escapeHtml(item.name)}</div>
             <div class="suggestion-sub">${escapeHtml(item.sub || item.en || "")}</div>
           </div>
           <span class="suggestion-badge">${escapeHtml(item.source)}</span>
-        </div>`
+        </button>`
         )
         .join("");
       el.presetPlaceSuggestions.classList.remove("hidden");
       el.presetPlaceSuggestions.querySelectorAll(".suggestion-item").forEach(node => {
-        const pick = (e) => {
-          if (e.cancelable) e.preventDefault();
+        // Use click only (no pointerdown hide!) so iPhone/iPad never ghost-click through to the backdrop
+        node.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
           const item = hits[Number(node.dataset.psidx)];
           if (!item) return;
           pendingPresetPlace = { name: item.name, en: item.en || "", lat: item.lat, lng: item.lng };
           el.presetPlaceSearchInput.value = item.name;
+          el.presetPlaceSearchInput.blur();
           el.presetPlaceSuggestions.classList.add("hidden");
           el.presetSelectedInfo.className = "modal-status";
-          el.presetSelectedInfo.textContent = `已選擇：${item.name}`;
-        };
-        node.addEventListener("pointerdown", pick);
-        node.addEventListener("mousedown", pick);
-        node.addEventListener("click", pick);
+          el.presetSelectedInfo.textContent = `✅ 已選擇：${item.name}（請按「儲存地點」）`;
+        });
       });
     }, 240);
 
     el.presetPlaceSearchInput?.addEventListener("input", doPresetSearch);
-    el.presetPlaceSearchInput?.addEventListener("blur", () => {
-      setTimeout(() => el.presetPlaceSuggestions.classList.add("hidden"), 250);
-    });
+    // Intentionally keep inline dropdown open on blur so touch users can scroll & tap comfortably
 
     el.presetResetBtn?.addEventListener("click", () => {
       if (editingPresetIdx < 0) return;
@@ -3398,8 +3407,20 @@
       showToast(`已重設「${def.label}」為預設地點`);
     });
 
-    el.presetSaveBtn?.addEventListener("click", () => {
-      if (editingPresetIdx < 0 || !pendingPresetPlace) return;
+    el.presetSaveBtn?.addEventListener("click", async () => {
+      if (editingPresetIdx < 0) return;
+      const typed = el.presetPlaceSearchInput.value.trim();
+      // Auto-resolve if user typed a new address and pressed Save directly
+      if (typed && (!pendingPresetPlace || pendingPresetPlace.name !== typed)) {
+        const hits = await searchPlaces(typed);
+        if (hits.length) {
+          pendingPresetPlace = { name: hits[0].name, en: hits[0].en || "", lat: hits[0].lat, lng: hits[0].lng };
+        }
+      }
+      if (!pendingPresetPlace) {
+        showToast("請先搜尋或在地圖點選地點！");
+        return;
+      }
       const label = el.presetLabelInput.value.trim() || DEFAULT_PRESETS[editingPresetIdx].label;
       presets[editingPresetIdx] = {
         ...presets[editingPresetIdx],

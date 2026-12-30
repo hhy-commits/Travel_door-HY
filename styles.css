@@ -2037,11 +2037,17 @@ button {
   justify-content: center;
   z-index: 3000;
   padding: 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .modal-card {
   width: 100%;
   max-width: 420px;
+  max-height: 90vh;
+  max-height: 90dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--surface);
   border-radius: 18px;
   padding: 18px;
@@ -2049,6 +2055,51 @@ button {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* Inline touch-friendly autocomplete inside Preset Edit Modal */
+#presetModal .autocomplete-wrap {
+  display: block;
+}
+
+#presetModal .suggestions-dropdown {
+  position: static;
+  margin-top: 6px;
+  max-height: 210px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  box-shadow: none;
+  border: 1.5px solid var(--border-strong);
+}
+
+#presetModal .suggestion-item {
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  min-height: 46px;
+  padding: 11px 12px;
+  touch-action: manipulation;
+}
+
+#presetModal .suggestion-item:active {
+  background: var(--primary-soft);
+}
+
+@media (max-width: 900px) {
+  .modal-backdrop {
+    align-items: flex-start;
+    padding: 18px 12px 36px;
+  }
+
+  .modal-card {
+    max-height: 86dvh;
+    padding: 16px;
+  }
+
+  .modal-btn {
+    min-height: 42px;
+    touch-action: manipulation;
+  }
 }
 
 .modal-head {
