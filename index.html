@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
-  <link rel="stylesheet" href="./styles.css?v=20261230" />
+  <link rel="stylesheet" href="./styles.css?v=20261230b" />
 </head>
 <body>
   <div class="app-shell">
@@ -133,35 +133,7 @@
           </div>
         </div>
 
-        <!-- Smart Q&A Advisor Box -->
-        <div class="ask-card">
-          <div class="ask-head-row">
-            <span class="ask-mode-badge" id="aiStatusBadge">🧠 本地智能助手</span>
-            <button class="ai-settings-btn" id="openAiSettingsBtn" type="button" title="接駁真實 Gemini AI API">
-              ⚙️ AI 設定
-            </button>
-          </div>
-          <div class="ask-row">
-            <span class="ask-icon" aria-hidden="true">💬</span>
-            <input
-              type="text"
-              id="askInput"
-              placeholder="自由提問：15:30前到、輪椅、帶行李點搭…"
-              autocomplete="off"
-              aria-label="智能交通提問"
-            />
-            <button class="ask-submit-btn" id="askBtn">問助手</button>
-          </div>
-          <div class="ask-chips">
-            <button class="ask-chip" data-ask="點搭最快到達？比較港鐵、巴士同混合轉乘">⚡ 最快混合比較</button>
-            <button class="ask-chip" data-ask="減少上斜路，邊個車站最平路易行？">⛰️ 少上斜</button>
-            <button class="ask-chip" data-ask="唔想行太遠，最近步行點去？">🚶 少行啲</button>
-            <button class="ask-chip" data-ask="方便輪椅上落，有冇無障礙選擇？">♿ 輪椅友善</button>
-            <button class="ask-chip" data-ask="要半個鐘後到達，搭邊種最穩陣？">⏰ 半個鐘後到</button>
-          </div>
-        </div>
-
-        <!-- Advisor Answer Bubble -->
+        <!-- Advisor Answer Bubble (Smart Origin Hub Comparison) -->
         <div class="advisor-bubble hidden" id="advisorBubble"></div>
 
         <!-- Quick HK Places -->
@@ -174,11 +146,11 @@
         <div class="filter-bar hidden" id="filterBar">
           <button class="filter-pill active" data-sort="time">⚡ 最快到達</button>
           <button class="filter-pill" data-sort="smart">✨ 最推薦</button>
-          <button class="filter-pill" data-sort="mixed">🔀 混合轉乘</button>
-          <button class="filter-pill" data-sort="mtr">🚇 只搭港鐵</button>
-          <button class="filter-pill" data-sort="bus">🚌 只搭九巴</button>
+          <button class="filter-pill big-mode-pill" data-sort="mixed"><span class="big-mode-icon">🔀</span> 混合轉乘</button>
+          <button class="filter-pill big-mode-pill" data-sort="mtr"><span class="big-mode-icon">🚇</span> 只搭港鐵</button>
+          <button class="filter-pill big-mode-pill" data-sort="bus"><span class="big-mode-icon">🚌</span> 只搭九巴</button>
           <button class="filter-pill" data-sort="ctb">🟡 城巴</button>
-          <button class="filter-pill" data-sort="minibus">🚐 小巴</button>
+          <button class="filter-pill" data-sort="minibus">🚐 小巴(綠/紅)</button>
           <button class="filter-pill" data-sort="walk">🚶 行最少</button>
           <button class="filter-pill" data-sort="direct">🎯 直達</button>
         </div>
@@ -220,8 +192,10 @@
           <div class="dir-filter-pills">
             <button class="filter-pill active" data-dir="all">全部</button>
             <button class="filter-pill" data-dir="mtr">🚇 港鐵 MTR</button>
+            <button class="filter-pill" data-dir="kmb">🚌 九巴 KMB</button>
             <button class="filter-pill" data-dir="ctb">🟡 城巴 CTB</button>
-            <button class="filter-pill" data-dir="gmb">🚐 專線小巴 GMB</button>
+            <button class="filter-pill" data-dir="gmb">🚐 專線小巴</button>
+            <button class="filter-pill" data-dir="rmb">🔴 紅色小巴</button>
           </div>
           <div class="dir-stats" id="dirStats">正在載入全港城巴及專線小巴目錄…</div>
         </div>
@@ -354,11 +328,12 @@
   <!-- Toast Notification -->
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="./mtr-data.js?v=20261230"></script>
-  <script src="./citybus-gmb.js?v=20261230"></script>
-  <script src="./terrain.js?v=20261230"></script>
-  <script src="./walking.js?v=20261230"></script>
-  <script src="./ai-advisor.js?v=20261230"></script>
-  <script src="./app.js?v=20261230"></script>
+  <script src="./mtr-data.js?v=20261230b"></script>
+  <script src="./citybus-gmb.js?v=20261230b"></script>
+  <script src="./red-minibus.js?v=20261230b"></script>
+  <script src="./terrain.js?v=20261230b"></script>
+  <script src="./walking.js?v=20261230b"></script>
+  <script src="./ai-advisor.js?v=20261230b"></script>
+  <script src="./app.js?v=20261230b"></script>
 </body>
 </html>

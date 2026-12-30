@@ -325,6 +325,7 @@
       buildGraphIndex(bundle);
       state.dataReady = true;
       setStatus("ready", `${state.stopsList.length} 站已就緒`);
+      updateDirStats();
 
       // If user already picked origin & dest before load finished, auto-search
       if (state.origin && state.dest) {
@@ -1034,6 +1035,12 @@
     // --- 4. GREEN MINIBUS (GMB) SMART MATCHES ---
     const gmbOptions = computeGmbMatches(origin, dest);
     results = results.concat(gmbOptions);
+
+    // --- 4B. RED MINIBUS (RMB) SMART MATCHES ---
+    if (window.HKRMB) {
+      const rmbOptions = window.HKRMB.matchForTrip(origin, dest);
+      results = results.concat(rmbOptions);
+    }
 
     // --- 5. CITYBUS (CTB) SMART MATCHES ---
     if (window.HKCTBGMB) {
@@ -1813,15 +1820,19 @@
   }
 
   function scrollResultsIntoViewOnMobile() {
-    if (window.innerWidth > 900) return;
+    // Auto-scroll to show the #1 recommended route card right after every search (desktop, iPad & iPhone)
     const panel = el.routePanel;
-    const target = !el.filterBar.classList.contains("hidden") ? el.filterBar : el.resultsContainer;
-    if (panel && target) {
-      setTimeout(() => {
-        const topPos = Math.max(0, target.offsetTop - 8);
-        panel.scrollTo({ top: topPos, behavior: "smooth" });
-      }, 80);
-    }
+    if (!panel) return;
+    setTimeout(() => {
+      const recCard = el.resultsContainer?.querySelector(".route-card.recommended");
+      const target = recCard || el.resultsContainer;
+      if (target) {
+        const panelRect = panel.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        const nextTop = panel.scrollTop + (targetRect.top - panelRect.top) - 12;
+        panel.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" });
+      }
+    }, 100);
   }
 
   async function runRouteSearch() {
@@ -1900,18 +1911,18 @@
     const fMix = fastestOf("mixed");
 
     const compareItems = [
-      fMtr ? { label: "🚇 只搭港鐵", min: fMtr.totalEstMin, walk: fMtr.totalWalkDist, route: fMtr.legs.map(l => l.routeInfo.route).join("→"), mode: "mtr" } : null,
-      fBus ? { label: "🚌 只搭九巴", min: fBus.totalEstMin, walk: fBus.totalWalkDist, route: fBus.legs.map(l => l.routeInfo.route).join("→"), mode: "bus" } : null,
-      fMix ? { label: "🔀 混合轉乘", min: fMix.totalEstMin, walk: fMix.totalWalkDist, route: fMix.legs.map(l => l.routeInfo.route).join("→"), mode: "mixed" } : null,
-      fCtb ? { label: "🟡 城巴", min: fCtb.totalEstMin, walk: fCtb.totalWalkDist, route: fCtb.legs.map(l => l.routeInfo.route).join("→"), mode: "ctb" } : null,
-      fGmb ? { label: "🚐 專線小巴", min: fGmb.totalEstMin, walk: fGmb.totalWalkDist, route: fGmb.legs.map(l => l.routeInfo.route).join("→"), mode: "minibus" } : null
+      fMtr ? { icon: "🚇", label: "只搭港鐵", min: fMtr.totalEstMin, walk: fMtr.totalWalkDist, route: fMtr.legs.map(l => l.routeInfo.route).join("→"), mode: "mtr", big: true } : null,
+      fBus ? { icon: "🚌", label: "只搭九巴", min: fBus.totalEstMin, walk: fBus.totalWalkDist, route: fBus.legs.map(l => l.routeInfo.route).join("→"), mode: "bus", big: true } : null,
+      fMix ? { icon: "🔀", label: "混合轉乘", min: fMix.totalEstMin, walk: fMix.totalWalkDist, route: fMix.legs.map(l => l.routeInfo.route).join("→"), mode: "mixed", big: true } : null,
+      fCtb ? { icon: "🟡", label: "城巴", min: fCtb.totalEstMin, walk: fCtb.totalWalkDist, route: fCtb.legs.map(l => l.routeInfo.route).join("→"), mode: "ctb", big: false } : null,
+      fGmb ? { icon: "🚐", label: "小巴", min: fGmb.totalEstMin, walk: fGmb.totalWalkDist, route: fGmb.legs.map(l => l.routeInfo.route).join("→"), mode: "minibus", big: false } : null
     ].filter(Boolean);
 
     if (!compareItems.length) return;
     const minTime = Math.min(...compareItems.map(x => x.min));
     const winner = compareItems.find(x => x.min === minTime) || compareItems[0];
 
-    let msg = `按<strong>最快到達 + 步行距離</strong>分析：從「${escapeHtml(state.origin.name)}」出發，最快為 <strong>${winner.label}（${escapeHtml(winner.route)}）</strong>，全程約 <strong>${winner.min} 分鐘</strong>（總步行 ${formatDist(winner.walk)}）。`;
+    let msg = `按<strong>最快到達 + 步行距離</strong>分析：從「${escapeHtml(state.origin.name)}」出發，最快為 <strong>${winner.icon} ${winner.label}（${escapeHtml(winner.route)}）</strong>，全程約 <strong>${winner.min} 分鐘</strong>（總步行 ${formatDist(winner.walk)}）。`;
 
     if (isBusHubName && fMtr && fMtr.totalEstMin <= (fBus?.totalEstMin ?? Infinity)) {
       msg = `💡 雖然你選咗巴士站「<strong>${escapeHtml(state.origin.name)}</strong>」，但步行 <strong>${formatDist(fMtr.walkToDist || fMtr.totalWalkDist)}</strong> 去附近 <strong>${escapeHtml(fMtr.legs[0].boardStop.name_tc)}</strong> 搭港鐵會更快到達（約 <strong>${fMtr.totalEstMin} 分鐘</strong>）！`;
@@ -1920,7 +1931,7 @@
     const gridHtml = `<div class="mode-compare-grid">${compareItems
       .map(
         c =>
-          `<div class="mode-compare-chip ${c.min === minTime ? "winner" : ""}"><span>${c.label}</span><span>約 ${c.min} 分</span></div>`
+          `<div class="mode-compare-chip ${c.min === minTime ? "winner" : ""}"><span class="cmp-label-wrap"><span class="${c.big ? "cmp-icon" : ""}">${c.icon}</span><span>${c.label}</span></span><span>約 ${c.min} 分</span></div>`
       )
       .join("")}</div>`;
 
@@ -1951,6 +1962,11 @@
           return;
         }
 
+        if (leg.routeInfo.isRmb) {
+          container.innerHTML = `<span class="eta-chip">${escapeHtml(leg.routeInfo.fare || "紅色小巴")} · 舉手上落</span>`;
+          return;
+        }
+
         if (leg.routeInfo.isGmb) {
           container.innerHTML = `<span class="eta-chip">專線小巴 ${escapeHtml(leg.routeInfo.region)}</span>`;
           return;
@@ -1970,6 +1986,9 @@
   function getLegBadgeHtml(leg) {
     if (leg.routeInfo.isMtr) {
       return `<span class="bus-badge mtr" style="background:${leg.routeInfo.color || "#007dc5"}">${escapeHtml(leg.routeInfo.route)}</span>`;
+    }
+    if (leg.routeInfo.isRmb) {
+      return `<span class="bus-badge rmb">${escapeHtml(leg.routeInfo.route)}</span>`;
     }
     if (leg.routeInfo.isGmb) {
       return `<span class="bus-badge gmb">小巴 ${escapeHtml(leg.routeInfo.route)}</span>`;
@@ -2030,9 +2049,11 @@
             ? `<span class="mode-label-pill mtr">港鐵</span>`
             : r.mode === "ctb"
               ? `<span class="mode-label-pill ctb">城巴</span>`
-              : r.mode === "minibus"
-                ? `<span class="mode-label-pill gmb">小巴</span>`
-                : `<span class="mode-label-pill bus">九巴</span>`;
+              : r.isRedMinibus
+                ? `<span class="mode-label-pill rmb">紅Van</span>`
+                : r.mode === "minibus"
+                  ? `<span class="mode-label-pill gmb">小巴</span>`
+                  : `<span class="mode-label-pill bus">九巴</span>`;
 
         const dirText =
           r.mode === "mixed"
@@ -2839,6 +2860,7 @@
     const q = (el.dirSearchInput.value || "").trim().toLowerCase();
     const items = [];
 
+    // 1. MTR (10 lines)
     if ((dirOperator === "all" || dirOperator === "mtr") && window.HKMTR) {
       for (const [code, line] of Object.entries(window.HKMTR.LINES)) {
         if (!q || code.toLowerCase().includes(q) || line.name_tc.includes(q) || line.name_en.toLowerCase().includes(q)) {
@@ -2854,28 +2876,73 @@
       }
     }
 
-    if (window.HKCTBGMB && dirOperator !== "mtr") {
+    // 2. KMB / LWB (九巴/龍運)
+    if ((dirOperator === "all" || dirOperator === "kmb") && state.routesMap.size) {
+      let kmbHits = 0;
+      const seenKmb = new Set();
+      for (const r of state.routesMap.values()) {
+        if (seenKmb.has(r.route)) continue;
+        if (
+          !q ||
+          r.route.toLowerCase().includes(q) ||
+          (r.orig_tc || "").toLowerCase().includes(q) ||
+          (r.dest_tc || "").toLowerCase().includes(q) ||
+          (r.orig_en || "").toLowerCase().includes(q) ||
+          (r.dest_en || "").toLowerCase().includes(q)
+        ) {
+          seenKmb.add(r.route);
+          items.push({
+            type: "kmb",
+            badge: r.route,
+            title: `${r.orig_tc} ⇄ ${r.dest_tc}`,
+            sub: `九巴/龍運 · ${r.orig_en || ""} - ${r.dest_en || ""}`,
+            raw: r
+          });
+          if (++kmbHits >= (dirOperator === "kmb" ? 60 : 25)) break;
+        }
+      }
+    }
+
+    // 3. Citybus (CTB) & Green Minibus (GMB)
+    if (window.HKCTBGMB && (dirOperator === "all" || dirOperator === "ctb" || dirOperator === "gmb")) {
       items.push(...window.HKCTBGMB.searchDirectory(el.dirSearchInput.value, dirOperator));
+    }
+
+    // 4. Red Minibus (紅色小巴 RMB)
+    if ((dirOperator === "all" || dirOperator === "rmb") && window.HKRMB) {
+      const rmbHits = window.HKRMB.search(q);
+      for (const r of rmbHits) {
+        items.push({
+          type: "rmb",
+          badge: "紅Van",
+          title: `${r.orig} ⇄ ${r.dest}`,
+          sub: `${r.regionName} · ${r.fare} · ${r.note}`,
+          raw: r
+        });
+      }
     }
 
     el.directoryDetail.classList.add("hidden");
     el.directoryList.classList.remove("hidden");
 
     if (!items.length) {
-      el.directoryList.innerHTML = `<div class="empty-state compact"><div class="empty-illustration">🔍</div><h3>搵唔到相關路線</h3><p>試下輸入其他路線號（如 TWL、10、962X、40、A11）或地區名。</p></div>`;
+      el.directoryList.innerHTML = `<div class="empty-state compact"><div class="empty-illustration">🔍</div><h3>搵唔到相關路線</h3><p>試下輸入其他路線號（如 TWL、1A、10、962X、40、A11）或地區名。</p></div>`;
       return;
     }
+
+    const typeLabel = t => (t === "mtr" ? "港鐵" : t === "kmb" ? "九巴" : t === "ctb" ? "城巴" : t === "rmb" ? "紅Van" : "專線小巴");
+    const badgeCls = t => (t === "mtr" ? "mtr" : t === "kmb" ? "" : t === "ctb" ? "ctb" : t === "rmb" ? "rmb" : "gmb");
 
     el.directoryList.innerHTML = items
       .map(
         (it, idx) => `
       <div class="dir-item-card" data-dir-idx="${idx}">
-        <span class="bus-badge ${it.type === "mtr" ? "mtr" : it.type === "ctb" ? "ctb" : "gmb"}" ${it.color ? `style="background:${it.color}"` : ""}>${escapeHtml(it.badge)}</span>
+        <span class="bus-badge ${badgeCls(it.type)}" ${it.color ? `style="background:${it.color}"` : ""}>${escapeHtml(it.badge)}</span>
         <div class="dir-item-main">
           <div class="dir-item-title">${escapeHtml(it.title)}</div>
           <div class="dir-item-sub">${escapeHtml(it.sub)}</div>
         </div>
-        <span class="mode-label-pill ${it.type}">${it.type === "mtr" ? "港鐵" : it.type === "ctb" ? "城巴" : "小巴"}</span>
+        <span class="mode-label-pill ${it.type === "kmb" ? "bus" : it.type}">${typeLabel(it.type)}</span>
       </div>`
       )
       .join("");
@@ -2909,6 +2976,21 @@
         stops = window.HKMTR.getLineStations(item.raw.code);
         lineColor = item.raw.color;
         title = `${item.raw.name_tc} · 服務 ${item.raw.hours}（繁忙 ${item.raw.peak} / 非繁忙 ${item.raw.offPeak}）`;
+      } else if (item.type === "kmb") {
+        const rs = state.routeStopsMap.get(item.raw.key) || [];
+        stops = rs.map((x, i) => {
+          const s = state.stopsMap.get(x.stopId);
+          return s ? { ...s, seq: x.seq || i + 1 } : null;
+        }).filter(Boolean);
+        lineColor = item.raw.isLwb ? "#f57c00" : "#d90429";
+        title = `九巴/龍運 ${item.raw.route} · ${item.raw.orig_tc} → ${item.raw.dest_tc}`;
+      } else if (item.type === "rmb") {
+        stops = [
+          { id: `${item.raw.id}_O`, name_tc: `${item.raw.orig}紅Van上落區`, name_en: item.raw.orig, lat: item.raw.origLat, lng: item.raw.origLng },
+          { id: `${item.raw.id}_D`, name_tc: `${item.raw.dest}紅Van上落區`, name_en: item.raw.dest, lat: item.raw.destLat, lng: item.raw.destLng }
+        ];
+        lineColor = "#dc2626";
+        title = `紅色小巴 ${item.raw.orig} ⇄ ${item.raw.dest}（參考車費 ${item.raw.fare} · ${item.raw.note}）`;
       } else if (item.type === "ctb") {
         stops = await window.HKCTBGMB.loadCtbRouteStops(item.raw.route, "outbound");
         lineColor = "#e6a800";
@@ -2995,6 +3077,11 @@
               row.insertAdjacentElement("afterend", host);
             }
             host.innerHTML = renderMtrScheduleTableHtml(sched);
+            return;
+          } else if (item.type === "kmb") {
+            etas = await fetchRouteEta(s.id, item.raw.route, item.raw.service_type, true);
+          } else if (item.type === "rmb") {
+            etaBox.innerHTML = `<span class="eta-chip">${escapeHtml(item.raw.fare)} · 舉手上落</span>`;
             return;
           } else if (item.type === "ctb") {
             etas = await window.HKCTBGMB.fetchCtbEta(s.id, item.raw.route);
@@ -3258,18 +3345,18 @@
       if (state.results.length) renderResultsList();
     });
 
-    // Smart Q&A Advisor Events
-    el.askBtn.addEventListener("click", () => submitSmartQuestion(el.askInput.value));
-    el.askInput.addEventListener("keydown", (e) => {
+    // Smart Q&A Advisor Events (safely guarded if removed)
+    el.askBtn?.addEventListener("click", () => submitSmartQuestion(el.askInput?.value || ""));
+    el.askInput?.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
         e.preventDefault();
-        submitSmartQuestion(el.askInput.value);
+        submitSmartQuestion(el.askInput?.value || "");
       }
     });
     document.querySelectorAll(".ask-chip").forEach(chip => {
       chip.addEventListener("click", () => {
         const q = chip.dataset.ask;
-        el.askInput.value = q;
+        if (el.askInput) el.askInput.value = q;
         submitSmartQuestion(q);
       });
     });
@@ -3529,6 +3616,14 @@
     });
   }
 
+  function updateDirStats() {
+    if (!el.dirStats) return;
+    const summary = window.HKCTBGMB?.getSummary?.() || { ctbCount: 0, gmbCount: 0, gmbByRegion: { HKI: 0, KLN: 0, NT: 0 } };
+    const rmbCnt = window.HKRMB ? window.HKRMB.ROUTES.length : 0;
+    const kmbCnt = new Set(Array.from(state.routesMap.values()).map(r => r.route)).size;
+    el.dirStats.textContent = `港鐵 10 條 · 九巴 ${kmbCnt || "載入中"} 條 · 城巴 ${summary.ctbCount} 條 · 專線小巴 ${summary.gmbCount} 條（HKI ${summary.gmbByRegion.HKI}/KLN ${summary.gmbByRegion.KLN}/NT ${summary.gmbByRegion.NT}）· 紅色小巴 ${rmbCnt} 條`;
+  }
+
   // Boot Application
   initMap();
   bindEvents();
@@ -3537,10 +3632,6 @@
   syncAiBadge();
   loadOpenData();
   if (window.HKCTBGMB) {
-    window.HKCTBGMB.init().then(summary => {
-      if (el.dirStats) {
-        el.dirStats.textContent = `已載入全港城巴 ${summary.ctbCount} 條路線 · 專線小巴 ${summary.gmbCount} 條路線（HKI ${summary.gmbByRegion.HKI} / KLN ${summary.gmbByRegion.KLN} / NT ${summary.gmbByRegion.NT}）`;
-      }
-    });
+    window.HKCTBGMB.init().then(() => updateDirStats());
   }
 })();

@@ -2454,6 +2454,46 @@ button {
   color: var(--text-muted);
 }
 
+/* 2x Larger Icons for 只搭港鐵, 只搭九巴, and 混合轉乘 */
+.big-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  font-size: 12.5px;
+}
+
+.big-mode-icon {
+  font-size: 26px;
+  line-height: 1;
+  display: inline-block;
+}
+
+.mode-compare-chip .cmp-icon {
+  font-size: 26px;
+  line-height: 1;
+  display: inline-block;
+}
+
+.mode-compare-chip .cmp-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Red Minibus (紅色小巴 RMB) Badges */
+.bus-badge.rmb {
+  background: #dc2626;
+  color: #fff;
+  font-size: 11.5px;
+}
+
+.mode-label-pill.rmb {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+
 
 
 
