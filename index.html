@@ -106,6 +106,14 @@
             </button>
           </div>
 
+          <!-- 4 常設起點 / 終點 (Saved Presets) -->
+          <div class="presets-section">
+            <div class="presets-head">
+              <span>📌 常設起點 / 終點（按「起」或「終」一鍵填入）</span>
+            </div>
+            <div class="presets-grid" id="presetsGrid"></div>
+          </div>
+
           <!-- Smart Preferences Bar (Arrive By, Wheelchair, Less Walk, Avoid Uphill) -->
           <div class="prefs-bar">
             <button class="pref-toggle" id="wheelchairToggle" title="只優先低地台巴士及港鐵無障礙升降機路線">
@@ -297,6 +305,38 @@
         <button class="modal-btn secondary" id="clearAiKeyBtn" type="button">清除 Key</button>
         <button class="modal-btn secondary" id="testAiKeyBtn" type="button">測試連線</button>
         <button class="modal-btn primary" id="saveAiKeyBtn" type="button">儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Preset Place Modal -->
+  <div class="modal-backdrop hidden" id="presetModal" role="dialog" aria-modal="true" aria-labelledby="presetModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="presetModalTitle">📌 設定常設地點</h3>
+        <button class="modal-close" id="closePresetModalBtn" aria-label="關閉">×</button>
+      </div>
+
+      <label class="modal-label" for="presetLabelInput">名稱</label>
+      <input type="text" id="presetLabelInput" class="modal-input" placeholder="例如：屋企、公司、學校" maxlength="12" />
+
+      <div class="preset-quick-save">
+        <button class="modal-btn secondary" id="presetUseOriginBtn" type="button">用目前起點</button>
+        <button class="modal-btn secondary" id="presetUseDestBtn" type="button">用目前終點</button>
+        <button class="modal-btn secondary" id="presetUseGpsBtn" type="button">用 GPS 位置</button>
+      </div>
+
+      <label class="modal-label" for="presetPlaceSearchInput">搜尋並設定地點</label>
+      <div class="autocomplete-wrap" style="width:100%;">
+        <input type="text" id="presetPlaceSearchInput" class="modal-input" placeholder="輸入地點、大廈、屋苑或站名…" autocomplete="off" />
+        <div class="suggestions-dropdown hidden" id="presetPlaceSuggestions"></div>
+      </div>
+
+      <div class="modal-status hidden" id="presetSelectedInfo"></div>
+
+      <div class="modal-actions">
+        <button class="modal-btn secondary" id="presetResetBtn" type="button">重設預設</button>
+        <button class="modal-btn primary" id="presetSaveBtn" type="button">儲存地點</button>
       </div>
     </div>
   </div>

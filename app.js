@@ -124,6 +124,20 @@
     askBtn: document.getElementById("askBtn"),
     advisorBubble: document.getElementById("advisorBubble"),
 
+    presetsGrid: document.getElementById("presetsGrid"),
+    presetModal: document.getElementById("presetModal"),
+    presetModalTitle: document.getElementById("presetModalTitle"),
+    closePresetModalBtn: document.getElementById("closePresetModalBtn"),
+    presetLabelInput: document.getElementById("presetLabelInput"),
+    presetUseOriginBtn: document.getElementById("presetUseOriginBtn"),
+    presetUseDestBtn: document.getElementById("presetUseDestBtn"),
+    presetUseGpsBtn: document.getElementById("presetUseGpsBtn"),
+    presetPlaceSearchInput: document.getElementById("presetPlaceSearchInput"),
+    presetPlaceSuggestions: document.getElementById("presetPlaceSuggestions"),
+    presetSelectedInfo: document.getElementById("presetSelectedInfo"),
+    presetResetBtn: document.getElementById("presetResetBtn"),
+    presetSaveBtn: document.getElementById("presetSaveBtn"),
+
     quickPlaces: document.getElementById("quickPlaces"),
     quickChips: document.getElementById("quickChips"),
     filterBar: document.getElementById("filterBar"),
@@ -2629,9 +2643,218 @@
     el.fabFit.addEventListener("click", fitCurrentView);
   }
 
+  // =========================================================
+  // 4 Saved Preset Origin / Destination Slots (localStorage)
+  // =========================================================
+  const PRESETS_KEY = "hk_transit_saved_places_v1";
+  const DEFAULT_PRESETS = [
+    { id: "p1", label: "🏠 屋企", name: "旺角朗豪坊", en: "Langham Place, Mong Kok", lat: 22.3183, lng: 114.1687 },
+    { id: "p2", label: "🏢 公司", name: "中環碼頭", en: "Central Ferry Piers", lat: 22.2869, lng: 114.1604 },
+    { id: "p3", label: "🏫 學校", name: "沙田新城市廣場", en: "New Town Plaza, Sha Tin", lat: 22.3818, lng: 114.1881 },
+    { id: "p4", label: "⭐ 常用", name: "尖沙咀天星碼頭", en: "Tsim Sha Tsui Star Ferry", lat: 22.2939, lng: 114.1687 }
+  ];
+
+  let presets = loadPresets();
+  let editingPresetIdx = -1;
+  let pendingPresetPlace = null;
+
+  function loadPresets() {
+    try {
+      const raw = localStorage.getItem(PRESETS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length === 4) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return DEFAULT_PRESETS.map(p => ({ ...p }));
+  }
+
+  function savePresets() {
+    try {
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function renderPresets() {
+    if (!el.presetsGrid) return;
+    el.presetsGrid.innerHTML = presets
+      .map(
+        (p, i) => `
+      <div class="preset-card" data-preset-idx="${i}">
+        <div class="preset-top">
+          <span class="preset-name">${escapeHtml(p.label)}</span>
+          <button class="preset-edit-btn" type="button" data-preset-edit="${i}" title="編輯常設地點">✎</button>
+        </div>
+        <div class="preset-place-text">${escapeHtml(p.name || "未設定")}</div>
+        <div class="preset-actions">
+          <button class="preset-set-btn origin" type="button" data-preset-origin="${i}">設為起點</button>
+          <button class="preset-set-btn dest" type="button" data-preset-dest="${i}">設為終點</button>
+        </div>
+      </div>`
+      )
+      .join("");
+
+    el.presetsGrid.querySelectorAll("[data-preset-origin]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = presets[Number(btn.dataset.presetOrigin)];
+        if (!p) return;
+        setEndpoint("origin", { name: p.name, en: p.en || "", lat: p.lat, lng: p.lng });
+        showToast(`起點已設為「${p.label} · ${p.name}」`);
+        if (state.dest) runRouteSearch();
+      });
+    });
+
+    el.presetsGrid.querySelectorAll("[data-preset-dest]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = presets[Number(btn.dataset.presetDest)];
+        if (!p) return;
+        setEndpoint("dest", { name: p.name, en: p.en || "", lat: p.lat, lng: p.lng });
+        showToast(`目的地已設為「${p.label} · ${p.name}」`);
+        if (state.origin) runRouteSearch();
+      });
+    });
+
+    el.presetsGrid.querySelectorAll("[data-preset-edit]").forEach(btn => {
+      btn.addEventListener("click", () => openPresetModal(Number(btn.dataset.presetEdit)));
+    });
+  }
+
+  function openPresetModal(idx) {
+    editingPresetIdx = idx;
+    const p = presets[idx];
+    if (!p) return;
+    pendingPresetPlace = { name: p.name, en: p.en || "", lat: p.lat, lng: p.lng };
+    el.presetModalTitle.textContent = `📌 編輯常設地點 #${idx + 1}`;
+    el.presetLabelInput.value = p.label;
+    el.presetPlaceSearchInput.value = p.name;
+    el.presetPlaceSuggestions.classList.add("hidden");
+    el.presetSelectedInfo.className = "modal-status";
+    el.presetSelectedInfo.textContent = `目前地點：${p.name} (${p.lat.toFixed(4)}, ${p.lng.toFixed(4)})`;
+    el.presetModal.classList.remove("hidden");
+  }
+
+  function bindPresetEvents() {
+    el.closePresetModalBtn?.addEventListener("click", () => el.presetModal.classList.add("hidden"));
+    el.presetModal?.addEventListener("click", (e) => {
+      if (e.target === el.presetModal) el.presetModal.classList.add("hidden");
+    });
+
+    el.presetUseOriginBtn?.addEventListener("click", () => {
+      if (!state.origin) {
+        showToast("目前未設定起點！");
+        return;
+      }
+      pendingPresetPlace = { ...state.origin };
+      el.presetPlaceSearchInput.value = state.origin.name;
+      el.presetSelectedInfo.className = "modal-status";
+      el.presetSelectedInfo.textContent = `已套用目前起點：${state.origin.name}`;
+    });
+
+    el.presetUseDestBtn?.addEventListener("click", () => {
+      if (!state.dest) {
+        showToast("目前未設定終點！");
+        return;
+      }
+      pendingPresetPlace = { ...state.dest };
+      el.presetPlaceSearchInput.value = state.dest.name;
+      el.presetSelectedInfo.className = "modal-status";
+      el.presetSelectedInfo.textContent = `已套用目前終點：${state.dest.name}`;
+    });
+
+    el.presetUseGpsBtn?.addEventListener("click", () => {
+      locateUser((lat, lng) => {
+        pendingPresetPlace = { name: "我的 GPS 位置", en: "", lat, lng };
+        el.presetPlaceSearchInput.value = pendingPresetPlace.name;
+        el.presetSelectedInfo.className = "modal-status";
+        el.presetSelectedInfo.textContent = `已套用 GPS 座標：${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      });
+    });
+
+    const doPresetSearch = debounce(async () => {
+      const q = el.presetPlaceSearchInput.value.trim();
+      if (!q) {
+        el.presetPlaceSuggestions.classList.add("hidden");
+        return;
+      }
+      const hits = await searchPlaces(q);
+      if (!hits.length) {
+        el.presetPlaceSuggestions.innerHTML = `<div class="suggestion-item"><div class="suggestion-main"><div class="suggestion-title" style="color:#64748b">找不到相關地點</div></div></div>`;
+        el.presetPlaceSuggestions.classList.remove("hidden");
+        return;
+      }
+      el.presetPlaceSuggestions.innerHTML = hits
+        .map(
+          (item, i) => `
+        <div class="suggestion-item" data-psidx="${i}">
+          <span class="suggestion-icon">📍</span>
+          <div class="suggestion-main">
+            <div class="suggestion-title">${escapeHtml(item.name)}</div>
+            <div class="suggestion-sub">${escapeHtml(item.sub || item.en || "")}</div>
+          </div>
+          <span class="suggestion-badge">${escapeHtml(item.source)}</span>
+        </div>`
+        )
+        .join("");
+      el.presetPlaceSuggestions.classList.remove("hidden");
+      el.presetPlaceSuggestions.querySelectorAll(".suggestion-item").forEach(node => {
+        const pick = (e) => {
+          if (e.cancelable) e.preventDefault();
+          const item = hits[Number(node.dataset.psidx)];
+          if (!item) return;
+          pendingPresetPlace = { name: item.name, en: item.en || "", lat: item.lat, lng: item.lng };
+          el.presetPlaceSearchInput.value = item.name;
+          el.presetPlaceSuggestions.classList.add("hidden");
+          el.presetSelectedInfo.className = "modal-status";
+          el.presetSelectedInfo.textContent = `已選擇：${item.name}`;
+        };
+        node.addEventListener("pointerdown", pick);
+        node.addEventListener("mousedown", pick);
+        node.addEventListener("click", pick);
+      });
+    }, 240);
+
+    el.presetPlaceSearchInput?.addEventListener("input", doPresetSearch);
+    el.presetPlaceSearchInput?.addEventListener("blur", () => {
+      setTimeout(() => el.presetPlaceSuggestions.classList.add("hidden"), 250);
+    });
+
+    el.presetResetBtn?.addEventListener("click", () => {
+      if (editingPresetIdx < 0) return;
+      const def = DEFAULT_PRESETS[editingPresetIdx];
+      presets[editingPresetIdx] = { ...def };
+      savePresets();
+      renderPresets();
+      el.presetModal.classList.add("hidden");
+      showToast(`已重設「${def.label}」為預設地點`);
+    });
+
+    el.presetSaveBtn?.addEventListener("click", () => {
+      if (editingPresetIdx < 0 || !pendingPresetPlace) return;
+      const label = el.presetLabelInput.value.trim() || DEFAULT_PRESETS[editingPresetIdx].label;
+      presets[editingPresetIdx] = {
+        ...presets[editingPresetIdx],
+        label,
+        name: pendingPresetPlace.name,
+        en: pendingPresetPlace.en || "",
+        lat: pendingPresetPlace.lat,
+        lng: pendingPresetPlace.lng
+      };
+      savePresets();
+      renderPresets();
+      el.presetModal.classList.add("hidden");
+      showToast(`已儲存「${label} · ${pendingPresetPlace.name}」`);
+    });
+  }
+
   // Boot Application
   initMap();
   bindEvents();
+  renderPresets();
+  bindPresetEvents();
   syncAiBadge();
   loadOpenData();
   if (window.HKCTBGMB) {

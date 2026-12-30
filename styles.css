@@ -2101,4 +2101,121 @@ button {
   color: #fff;
 }
 
+/* 4 Saved Preset Origin/Destination Slots */
+.presets-section {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.presets-head {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-light);
+  margin-bottom: 6px;
+}
+
+.presets-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.preset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 7px;
+  min-width: 0;
+  transition: border-color 0.14s ease;
+}
+
+.preset-card:hover {
+  border-color: var(--border-strong);
+}
+
+.preset-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.preset-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preset-edit-btn {
+  font-size: 11px;
+  color: var(--text-light);
+  padding: 1px 4px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.preset-edit-btn:hover {
+  background: rgba(15, 23, 42, 0.08);
+  color: var(--primary-dark);
+}
+
+.preset-place-text {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preset-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.preset-set-btn {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 4px 0;
+  border-radius: 7px;
+  touch-action: manipulation;
+  transition: filter 0.12s ease;
+}
+
+.preset-set-btn.origin {
+  background: var(--origin-soft);
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.preset-set-btn.dest {
+  background: var(--dest-soft);
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.preset-set-btn:hover {
+  filter: brightness(0.96);
+}
+
+.preset-quick-save {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+
+.preset-quick-save .modal-btn {
+  font-size: 11.5px;
+  padding: 7px 6px;
+}
+
+
 
