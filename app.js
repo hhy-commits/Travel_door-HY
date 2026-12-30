@@ -2007,7 +2007,7 @@
       fBus ? { icon: "🚌", label: "只搭九巴", min: fBus.totalEstMin, walk: fBus.totalWalkDist, route: fBus.legs.map(l => l.routeInfo.route).join("→"), mode: "bus", big: true } : null,
       fMix ? { icon: "🔀", label: "混合轉乘", min: fMix.totalEstMin, walk: fMix.totalWalkDist, route: fMix.legs.map(l => l.routeInfo.route).join("→"), mode: "mixed", big: true } : null,
       fCtb ? { icon: "🟡", label: "城巴", min: fCtb.totalEstMin, walk: fCtb.totalWalkDist, route: fCtb.legs.map(l => l.routeInfo.route).join("→"), mode: "ctb", big: false } : null,
-      fGmb ? { icon: "🚐", label: "小巴", min: fGmb.totalEstMin, walk: fGmb.totalWalkDist, route: fGmb.legs.map(l => l.routeInfo.route).join("→"), mode: "minibus", big: false } : null
+      fGmb ? { icon: "🚐", label: "只搭小巴", min: fGmb.totalEstMin, walk: fGmb.totalWalkDist, route: fGmb.legs.map(l => l.routeInfo.route).join("→"), mode: "minibus", big: true } : null
     ].filter(Boolean);
 
     if (!compareItems.length) return;
