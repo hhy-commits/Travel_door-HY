@@ -1670,6 +1670,12 @@
     if (state.sortMode === "mixed") {
       list = list.filter(r => r.mode === "mixed");
       list.sort((a, b) => a.totalEstMin - b.totalEstMin || computeDynamicScore(a) - computeDynamicScore(b));
+    } else if (state.sortMode === "mtr_walk") {
+      list = list.filter(r => r.mode === "mtr");
+      list.sort((a, b) => a.totalEstMin - b.totalEstMin || a.totalWalkDist - b.totalWalkDist);
+    } else if (state.sortMode === "bus_walk") {
+      list = list.filter(r => r.mode === "bus" || r.mode === "ctb");
+      list.sort((a, b) => (a.totalEstMin + (a.isTourist ? 40 : 0)) - (b.totalEstMin + (b.isTourist ? 40 : 0)) || a.totalWalkDist - b.totalWalkDist);
     } else if (state.sortMode === "mtr") {
       list = list.filter(r => r.mode === "mtr");
       list.sort((a, b) => computeDynamicScore(a) - computeDynamicScore(b));
@@ -1978,9 +1984,16 @@
     const gmbCnt = sorted.filter(x => x.mode === "minibus").length;
     const mixCnt = sorted.filter(x => x.mode === "mixed").length;
 
+    const modeHint =
+      state.sortMode === "mtr_walk"
+        ? ` · 已篩選 <strong>港鐵加步行</strong>`
+        : state.sortMode === "bus_walk"
+          ? ` · 已篩選 <strong>巴士加步行</strong>`
+          : "";
+
     const headerHtml = `
       <div class="results-summary">
-        <span>共 <strong>${sorted.length}</strong> 方案（港鐵${mtrCnt}·九巴${busCnt}·混合${mixCnt}·城巴${ctbCnt}·小巴${gmbCnt}）</span>
+        <span>共 <strong>${sorted.length}</strong> 方案${modeHint}（港鐵${mtrCnt}·九巴${busCnt}·混合${mixCnt}·城巴${ctbCnt}·小巴${gmbCnt}）</span>
         <span>${formatDist(haversineMeters(state.origin.lat, state.origin.lng, state.dest.lat, state.dest.lng))}</span>
       </div>
     `;
@@ -2502,6 +2515,8 @@
     const wantAvoidUphill = /上斜|斜路|好斜|平路|少斜|減少上斜|唔好斜|坡|長者|老人家|膝頭|uphill|slope|hill|flat/i.test(text);
     const wantFast = /最快|快啲|趕時間|準時|唔好塞車|穩陣|fast|quick|urgent/i.test(text);
     const wantDirect = /直達|唔好轉車|唔想轉車|行李|direct|luggage/i.test(text);
+    const wantMtrWalk = /港鐵加步行|港鐵\+步行|地鐵加步行|mtr\s*\+?\s*walk/i.test(text);
+    const wantBusWalk = /巴士加步行|巴士\+步行|九巴加步行|bus\s*\+?\s*walk/i.test(text);
     const wantMtr = /港鐵|地鐵|mtr|train/i.test(text);
     const wantBus = /巴士|九巴|bus/i.test(text);
     const wantMixed = /混合|轉乘|拼合|組合|港鐵轉巴士|巴士轉港鐵|小巴轉港鐵|mix|combo/i.test(text);
@@ -2536,7 +2551,13 @@
       }
     }
 
-    if (wantMixed) {
+    if (wantMtrWalk) {
+      setActiveFilterPill("mtr_walk");
+      tags.push({ text: "🚇🚶 港鐵加步行", cls: "" });
+    } else if (wantBusWalk) {
+      setActiveFilterPill("bus_walk");
+      tags.push({ text: "🚌🚶 巴士加步行", cls: "" });
+    } else if (wantMixed) {
       setActiveFilterPill("mixed");
       tags.push({ text: "🔀 混合轉乘", cls: "" });
     } else if (wantMtr && !wantBus) {
