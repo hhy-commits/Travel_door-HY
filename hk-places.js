@@ -82,7 +82,7 @@
     ["葵芳", "葵芳（核心地段 / 新都會廣場・葵芳站）", "Kwai Fong / Metroplaza", 22.3570, 114.1279, ["kwai fong", "新都會"]],
     ["葵興", "葵興（核心地段 / 葵興站）", "Kwai Hing Hub", 22.3633, 114.1312, ["kwai hing"]],
     ["荔景", "荔景（核心地段 / 荔景站）", "Lai King Hub / Station", 22.3484, 114.1261, ["lai king"]],
-    ["瑪嘉烈醫院荔景大樓", "瑪嘉烈醫院荔景大樓（荔景山路272號）", "PMH Lai King Building", 22.3458, 114.1292, ["荔景大樓", "lai king building", "pmh lkb", "瑪嘉烈荔景大樓"]],
+    ["瑪嘉烈醫院荔景大樓", "瑪嘉烈醫院荔景大樓（荔崗街10號・近浩景臺）", "PMH Lai King Building", 22.3480, 114.1310, ["荔景大樓", "lai king building", "pmh lkb", "瑪嘉烈荔景大樓", "荔崗街10號"]],
     ["瑪嘉烈醫院K座", "瑪嘉烈醫院 K座 / 主座（瑪嘉烈醫院道）", "PMH Block K / Main Block", 22.3424, 114.1342, ["k座", "block k", "瑪嘉烈k座", "瑪嘉烈醫院k座"]],
     ["瑪嘉烈醫院", "瑪嘉烈醫院（主座 / K座・瑪嘉烈醫院道）", "Princess Margaret Hospital", 22.3424, 114.1342, ["pmh", "princess margaret", "瑪嘉烈", "瑪嘉烈主座"]],
     ["荃灣", "荃灣（核心地段 / 荃灣廣場・荃灣站）", "Tsuen Wan Core", 22.3736, 114.1178, ["tsuen wan", "荃灣西", "如心"]],
